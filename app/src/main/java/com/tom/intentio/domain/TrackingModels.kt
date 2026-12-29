@@ -1,0 +1,32 @@
+package com.tom.intentio.domain
+
+import java.time.LocalDate
+
+enum class GoalMode {
+    MINIMUM,
+    MAXIMUM
+}
+
+data class Category(
+    val id: String,
+    val name: String
+)
+
+data class TrackedActivity(
+    val id: String,
+    val categoryId: String,
+    val name: String
+)
+
+data class WeeklyGoal(
+    val activityId: String,
+    val mode: GoalMode,
+    val targetDays: Int
+)
+
+data class DailyOutcome(
+    val id: String,
+    val activityId: String,
+    val date: LocalDate,
+    val value: Boolean
+)

@@ -1,14 +1,22 @@
 package com.tom.intentio.ui.reports
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.background
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -17,15 +25,13 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import com.tom.intentio.data.TrackingRepository
-import com.tom.intentio.domain.Category
 import com.tom.intentio.domain.DailyOutcome
 import com.tom.intentio.domain.GoalMode
 import com.tom.intentio.domain.TrackedActivity
@@ -34,6 +40,8 @@ import com.tom.intentio.domain.WeeklyProgressCalculator
 import com.tom.intentio.domain.WeekRange
 import java.time.LocalDate
 import java.time.YearMonth
+import java.time.format.DateTimeFormatter
+import java.util.Locale
 
 @Composable
 fun ReportsScreen(
@@ -41,14 +49,11 @@ fun ReportsScreen(
     initialDate: LocalDate = LocalDate.now(),
     modifier: Modifier = Modifier
 ) {
-    var selectedEpochDay by rememberSaveable { mutableLongStateOf(initialDate.toEpochDay()) }
-    var showMonth by rememberSaveable { mutableStateOf(false) }
-    val selectedDate = LocalDate.ofEpochDay(selectedEpochDay)
-    val weeks = if (showMonth) {
-        WeekRange.intersecting(YearMonth.from(selectedDate))
-    } else {
-        listOf(WeekRange.containing(selectedDate))
+    var selectedMonthStart by rememberSaveable {
+        mutableLongStateOf(YearMonth.from(initialDate).atDay(1).toEpochDay())
     }
+    val selectedMonth = YearMonth.from(LocalDate.ofEpochDay(selectedMonthStart))
+    val weeks = WeekRange.intersecting(selectedMonth)
     val outcomes by repository.observeOutcomesBetween(
         startDate = weeks.first().monday,
         endDate = weeks.last().sunday
@@ -66,20 +71,6 @@ fun ReportsScreen(
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
         Text("Progress", style = MaterialTheme.typography.headlineMedium)
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            FilterChip(
-                selected = !showMonth,
-                onClick = { showMonth = false },
-                label = { Text("Week") },
-                modifier = Modifier.testTag("report-week-mode")
-            )
-            FilterChip(
-                selected = showMonth,
-                onClick = { showMonth = true },
-                label = { Text("Month") },
-                modifier = Modifier.testTag("report-month-mode")
-            )
-        }
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween
@@ -87,27 +78,18 @@ fun ReportsScreen(
             TextButton(
                 modifier = Modifier.testTag("report-previous"),
                 onClick = {
-                    selectedEpochDay = if (showMonth) {
-                        selectedDate.minusMonthsPreservingDay(1).toEpochDay()
-                    } else {
-                        selectedDate.minusWeeks(1).toEpochDay()
-                    }
+                    selectedMonthStart = selectedMonth.minusMonths(1).atDay(1).toEpochDay()
                 }
             ) { Text("Previous") }
             Text(
-                text = if (showMonth) YearMonth.from(selectedDate).toString()
-                else "${weeks.single().monday} - ${weeks.single().sunday}",
+                text = selectedMonth.format(DateTimeFormatter.ofPattern("MMMM yyyy", Locale.ENGLISH)),
                 modifier = Modifier.padding(top = 12.dp).testTag("report-period-title"),
                 style = MaterialTheme.typography.titleMedium
             )
             TextButton(
                 modifier = Modifier.testTag("report-next"),
                 onClick = {
-                    selectedEpochDay = if (showMonth) {
-                        selectedDate.plusMonthsPreservingDay(1).toEpochDay()
-                    } else {
-                        selectedDate.plusWeeks(1).toEpochDay()
-                    }
+                    selectedMonthStart = selectedMonth.plusMonths(1).atDay(1).toEpochDay()
                 }
             ) { Text("Next") }
         }
@@ -115,69 +97,161 @@ fun ReportsScreen(
         if (activities.isEmpty()) {
             Text("No activities to report.")
         } else {
-            weeks.forEach { week ->
-                WeekReport(
-                    week = week,
-                    categories = categories,
-                    activities = activities,
-                    goalsByActivity = goalsByActivity,
-                    outcomes = outcomes
-                )
+            categories.forEach { category ->
+                val categoryActivities = activities.filter { it.categoryId == category.id }
+                if (categoryActivities.isNotEmpty()) {
+                    Text(category.name, style = MaterialTheme.typography.titleSmall)
+                    categoryActivities.forEach { activity ->
+                        ActivityMonthReport(
+                            activity = activity,
+                            weeks = weeks,
+                            goal = goalsByActivity[activity.id],
+                            outcomes = outcomes
+                        )
+                    }
+                }
             }
+            ReportStatusLegend()
         }
     }
 }
 
 @Composable
-private fun WeekReport(
-    week: WeekRange,
-    categories: List<Category>,
-    activities: List<TrackedActivity>,
-    goalsByActivity: Map<String, WeeklyGoal>,
+private fun ReportStatusLegend() {
+    Row(
+        modifier = Modifier.fillMaxWidth().testTag("report-status-legend"),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        LegendItem("No data", MaterialTheme.colorScheme.surfaceVariant, "legend-no-data")
+        LegendItem("Yes / met", Color(0xFF55B52A), "legend-met")
+        LegendItem("No / missed", Color(0xFFE44854), "legend-missed")
+    }
+}
+
+@Composable
+private fun LegendItem(label: String, color: Color, tag: String) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(4.dp)
+    ) {
+        Box(
+            modifier = Modifier
+                .size(14.dp)
+                .clip(RoundedCornerShape(4.dp))
+                .background(color)
+                .testTag(tag)
+        )
+        Text(label, style = MaterialTheme.typography.labelSmall)
+    }
+}
+
+@Composable
+private fun ActivityMonthReport(
+    activity: TrackedActivity,
+    weeks: List<WeekRange>,
+    goal: WeeklyGoal?,
     outcomes: List<DailyOutcome>
 ) {
+    val progressByWeek = weeks.associateWith { week ->
+        WeeklyProgressCalculator.calculate(
+            activityId = activity.id,
+            week = week,
+            outcomes = outcomes,
+            goal = goal
+        )
+    }
+    val metWeeks = progressByWeek.values.count { it.isGoalMet == true }
     Column(
-        modifier = Modifier.fillMaxWidth().testTag("week-${week.monday}"),
+        modifier = Modifier.fillMaxWidth().testTag("activity-${activity.id}"),
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        if (week != WeekRange.containing(LocalDate.now())) {
-            Text("${week.monday} - ${week.sunday}", style = MaterialTheme.typography.titleMedium)
-        }
-        categories.forEach { category ->
-            val categoryActivities = activities.filter { it.categoryId == category.id }
-            if (categoryActivities.isNotEmpty()) {
-                Text(category.name, style = MaterialTheme.typography.titleSmall)
-                categoryActivities.forEach { activity ->
-                    val goal = goalsByActivity[activity.id]
-                    val progress = WeeklyProgressCalculator.calculate(
-                        activityId = activity.id,
-                        week = week,
-                        outcomes = outcomes,
-                        goal = goal
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(activity.name, style = MaterialTheme.typography.titleMedium)
+                goal?.let {
+                    Text(
+                        it.description(),
+                        modifier = Modifier.testTag("goal-label-${activity.id}"),
+                        style = MaterialTheme.typography.labelSmall
                     )
-                    Row(
-                        modifier = Modifier.fillMaxWidth().padding(start = 8.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Text(activity.name, modifier = Modifier.weight(1f))
-                        Text(
-                            text = if (goal == null) "${progress.yesDays} ${progress.yesDays.dayLabel()}"
-                            else "${progress.yesDays} / ${goal.targetDays} days",
-                            modifier = Modifier
-                                .padding(end = 8.dp)
-                                .testTag("count-${activity.id}-${week.monday}")
-                        )
-                        progress.statusLabel()?.let { status ->
-                            Text(
-                                status,
-                                modifier = Modifier.testTag("status-${activity.id}-${week.monday}")
-                            )
+                }
+            }
+            if (goal != null) {
+                Text(
+                    "$metWeeks / ${weeks.size} weeks",
+                    modifier = Modifier.testTag("goal-summary-${activity.id}"),
+                    style = MaterialTheme.typography.labelMedium
+                )
+            }
+        }
+        val outcomesByDate = outcomes
+            .asSequence()
+            .filter { it.activityId == activity.id }
+            .associateBy { it.date }
+        weeks.forEach { week ->
+            val progress = progressByWeek.getValue(week)
+            Row(
+                modifier = Modifier.fillMaxWidth().testTag("calendar-week-${activity.id}-${week.monday}"),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Text(
+                    text = "${week.monday.format(WEEK_DATE_FORMAT)} - ${week.sunday.format(WEEK_DATE_FORMAT)}",
+                    modifier = Modifier.width(72.dp).testTag("week-range-${activity.id}-${week.monday}"),
+                    style = MaterialTheme.typography.labelSmall
+                )
+                Row(
+                    modifier = Modifier.weight(1f).padding(horizontal = 4.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    (0..6).forEach { dayOffset ->
+                        val date = week.monday.plusDays(dayOffset.toLong())
+                        val outcome = outcomesByDate[date]?.value
+                        val (statusLabel, statusColor) = when (outcome) {
+                            true -> "Yes" to Color(0xFF55B52A)
+                            false -> "No" to Color(0xFFE44854)
+                            null -> "No data" to MaterialTheme.colorScheme.surfaceVariant
                         }
+                        Box(
+                            modifier = Modifier
+                                .size(20.dp)
+                                .clip(RoundedCornerShape(4.dp))
+                                .background(statusColor)
+                                .semantics {
+                                    contentDescription = "${date}: $statusLabel"
+                                }
+                                .testTag("day-cell-${activity.id}-$date")
+                        )
                     }
+                }
+                if (goal == null) {
+                    Text(
+                        "${progress.yesDays} ${progress.yesDays.dayLabel()}",
+                        modifier = Modifier.width(58.dp).testTag("count-${activity.id}-${week.monday}"),
+                        style = MaterialTheme.typography.labelSmall
+                    )
+                } else {
+                    val status = progress.statusLabel() ?: "No status"
+                    Box(
+                        modifier = Modifier
+                            .size(22.dp)
+                            .clip(RoundedCornerShape(4.dp))
+                            .background(
+                                if (progress.isGoalMet == true) Color(0xFF55B52A)
+                                else Color(0xFFE44854)
+                            )
+                            .semantics { contentDescription = "Weekly goal: $status" }
+                            .testTag("status-${activity.id}-${week.monday}")
+                    )
                 }
             }
         }
-        HorizontalDivider()
+        HorizontalDivider(modifier = Modifier.padding(top = 4.dp))
     }
 }
 
@@ -191,12 +265,9 @@ private fun com.tom.intentio.domain.WeeklyProgress.statusLabel(): String? = when
 
 private fun Int.dayLabel(): String = if (this == 1) "day" else "days"
 
-private fun LocalDate.minusMonthsPreservingDay(months: Long): LocalDate =
-    YearMonth.from(this).minusMonths(months).atDay(dayOfMonth.coerceAtMost(
-        YearMonth.from(this).minusMonths(months).lengthOfMonth()
-    ))
+private fun WeeklyGoal.description(): String = when (mode) {
+    GoalMode.MINIMUM -> "Minimum $targetDays ${targetDays.dayLabel()} per week"
+    GoalMode.MAXIMUM -> "Maximum $targetDays ${targetDays.dayLabel()} per week"
+}
 
-private fun LocalDate.plusMonthsPreservingDay(months: Long): LocalDate =
-    YearMonth.from(this).plusMonths(months).atDay(dayOfMonth.coerceAtMost(
-        YearMonth.from(this).plusMonths(months).lengthOfMonth()
-    ))
+private val WEEK_DATE_FORMAT = DateTimeFormatter.ofPattern("dd.MM", Locale.ENGLISH)

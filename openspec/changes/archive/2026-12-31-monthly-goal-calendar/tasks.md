@@ -3,7 +3,7 @@
 ## 1. Month Navigation and Calendar Layout
 
 - [x] 1.1 Replace week/month mode selection with previous/next month navigation and a month-year title; add Compose UI assertions for month changes across a year boundary and the absence of week/year mode controls.
-- [x] 1.2 Render every complete intersecting Monday-through-Sunday week with the compact `dd.mm - dd.mm` range at left and seven stable day cells; verify the first and last weeks for a month that starts midweek.
+- [x] 1.2 Render each complete week with the compact date range at left, seven tightly grouped day cells under weekday labels, and the weekly status at the far right; verify the first and last weeks for a midweek month start.
 
 ## 2. Activity and Goal Status
 

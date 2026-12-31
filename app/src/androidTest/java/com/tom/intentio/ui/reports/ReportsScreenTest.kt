@@ -49,6 +49,10 @@ class ReportsScreenTest {
 
     @After
     fun tearDown() {
+        composeRule.activityRule.scenario.onActivity { activity ->
+            activity.setContentView(android.view.View(activity))
+        }
+        composeRule.waitForIdle()
         database.close()
     }
 
@@ -73,8 +77,12 @@ class ReportsScreenTest {
         composeRule.onNodeWithTag("report-period-title").assertTextEquals("December 2021")
         composeRule.onAllNodesWithTag("calendar-week-$activityId-2021-11-29").assertCountEquals(1)
         composeRule.onAllNodesWithTag("calendar-week-$activityId-2021-12-27").assertCountEquals(1)
-        composeRule.onNodeWithTag("count-$activityId-2021-11-29").assertTextEquals("1 day")
-        composeRule.onNodeWithTag("count-$activityId-2021-12-27").assertTextEquals("1 day")
+        composeRule.onNodeWithTag("count-$activityId-2021-11-29")
+            .assertTextEquals("1")
+            .assertContentDescriptionEquals("1 day")
+        composeRule.onNodeWithTag("count-$activityId-2021-12-27")
+            .assertTextEquals("1")
+            .assertContentDescriptionEquals("1 day")
         composeRule.onAllNodesWithTag("goal-summary-$activityId").assertCountEquals(0)
         composeRule.onAllNodesWithTag("status-$activityId-2021-11-29").assertCountEquals(0)
         composeRule.onNodeWithTag("status-$goalActivityId-2021-12-13")
@@ -139,7 +147,7 @@ class ReportsScreenTest {
     }
 
     @Test
-    fun goalSectionsShowWeeklyResultsAndMonthSummaryForMinimumAndMaximum() {
+    fun goalSectionsShowWeeklyResultsAndMonthSummary() {
         lateinit var minimumActivityId: String
         lateinit var maximumActivityId: String
         runBlocking {
@@ -196,11 +204,23 @@ class ReportsScreenTest {
             }
         }
 
-        composeRule.onNodeWithTag("report-status-legend").assertIsDisplayed()
+        composeRule.waitUntil(timeoutMillis = 5_000) {
+            composeRule.onAllNodesWithTag("calendar-header-$activityId")
+                .fetchSemanticsNodes().size == 1
+        }
+        composeRule.onAllNodesWithTag("report-status-legend").assertCountEquals(1)
+        composeRule.onNodeWithTag("calendar-header-$activityId").assertIsDisplayed()
+        listOf("Mo", "Tu", "We", "Th", "Fr", "Sa", "Su", "Week").forEach { label ->
+            composeRule.onAllNodesWithTag("weekday-$activityId-$label").assertCountEquals(1)
+        }
         val weekMonday = LocalDate.parse("2021-05-03")
         val rangeBounds = composeRule.onNodeWithTag("week-range-$activityId-$weekMonday")
             .fetchSemanticsNode().boundsInRoot
+        val weekRowBounds = composeRule.onNodeWithTag("calendar-week-$activityId-$weekMonday")
+            .fetchSemanticsNode().boundsInRoot
         val mondayBounds = composeRule.onNodeWithTag("day-cell-$activityId-$weekMonday")
+            .fetchSemanticsNode().boundsInRoot
+        val tuesdayBounds = composeRule.onNodeWithTag("day-cell-$activityId-2021-05-04")
             .fetchSemanticsNode().boundsInRoot
         val sundayBounds = composeRule.onNodeWithTag("day-cell-$activityId-2021-05-09")
             .fetchSemanticsNode().boundsInRoot
@@ -208,6 +228,11 @@ class ReportsScreenTest {
             .fetchSemanticsNode().boundsInRoot
 
         assertTrue(rangeBounds.right <= mondayBounds.left)
+        val dayGap = tuesdayBounds.left - mondayBounds.right
+        val weeklyStatusGap = statusBounds.left - sundayBounds.right
+        assertTrue("Day cells should stay grouped", dayGap < weeklyStatusGap)
+        assertTrue("Day grid should expand across available week width", weeklyStatusGap > dayGap)
+        assertTrue("Weekly status should reach the row's right edge", weekRowBounds.right - statusBounds.right < weeklyStatusGap / 2)
         assertTrue(sundayBounds.right <= statusBounds.left)
     }
 

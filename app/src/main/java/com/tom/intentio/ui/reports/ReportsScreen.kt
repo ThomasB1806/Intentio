@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -31,6 +32,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.text.style.TextAlign
 import com.tom.intentio.data.TrackingRepository
 import com.tom.intentio.domain.DailyOutcome
 import com.tom.intentio.domain.GoalMode
@@ -189,6 +191,31 @@ private fun ActivityMonthReport(
                 )
             }
         }
+        Row(
+            modifier = Modifier.fillMaxWidth().testTag("calendar-header-${activity.id}"),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Spacer(modifier = Modifier.width(68.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                listOf("Mo", "Tu", "We", "Th", "Fr", "Sa", "Su").forEach { dayLabel ->
+                    Box(modifier = Modifier.size(18.dp), contentAlignment = Alignment.Center) {
+                        Text(
+                            dayLabel,
+                            modifier = Modifier.testTag("weekday-${activity.id}-$dayLabel"),
+                            style = MaterialTheme.typography.labelSmall
+                        )
+                    }
+                }
+            }
+            Spacer(modifier = Modifier.weight(1f))
+            Box(modifier = Modifier.width(32.dp), contentAlignment = Alignment.Center) {
+                Text(
+                    "Week",
+                    modifier = Modifier.testTag("weekday-${activity.id}-Week"),
+                    style = MaterialTheme.typography.labelSmall
+                )
+            }
+        }
         val outcomesByDate = outcomes
             .asSequence()
             .filter { it.activityId == activity.id }
@@ -198,16 +225,16 @@ private fun ActivityMonthReport(
             Row(
                 modifier = Modifier.fillMaxWidth().testTag("calendar-week-${activity.id}-${week.monday}"),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
+                horizontalArrangement = Arrangement.Start
             ) {
                 Text(
                     text = "${week.monday.format(WEEK_DATE_FORMAT)} - ${week.sunday.format(WEEK_DATE_FORMAT)}",
-                    modifier = Modifier.width(72.dp).testTag("week-range-${activity.id}-${week.monday}"),
+                    modifier = Modifier.width(68.dp).testTag("week-range-${activity.id}-${week.monday}"),
                     style = MaterialTheme.typography.labelSmall
                 )
                 Row(
-                    modifier = Modifier.weight(1f).padding(horizontal = 4.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween
+                    modifier = Modifier.testTag("day-grid-${activity.id}-${week.monday}"),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
                     (0..6).forEach { dayOffset ->
                         val date = week.monday.plusDays(dayOffset.toLong())
@@ -219,7 +246,7 @@ private fun ActivityMonthReport(
                         }
                         Box(
                             modifier = Modifier
-                                .size(20.dp)
+                                .size(18.dp)
                                 .clip(RoundedCornerShape(4.dp))
                                 .background(statusColor)
                                 .semantics {
@@ -229,25 +256,38 @@ private fun ActivityMonthReport(
                         )
                     }
                 }
+                Spacer(modifier = Modifier.weight(1f))
                 if (goal == null) {
                     Text(
-                        "${progress.yesDays} ${progress.yesDays.dayLabel()}",
-                        modifier = Modifier.width(58.dp).testTag("count-${activity.id}-${week.monday}"),
+                        progress.yesDays.toString(),
+                        modifier = Modifier
+                            .width(32.dp)
+                            .semantics {
+                                contentDescription = "${progress.yesDays} ${progress.yesDays.dayLabel()}"
+                            }
+                            .testTag("count-${activity.id}-${week.monday}"),
+                        textAlign = TextAlign.Center,
                         style = MaterialTheme.typography.labelSmall
                     )
                 } else {
                     val status = progress.statusLabel() ?: "No status"
                     Box(
                         modifier = Modifier
-                            .size(22.dp)
-                            .clip(RoundedCornerShape(4.dp))
-                            .background(
-                                if (progress.isGoalMet == true) Color(0xFF55B52A)
-                                else Color(0xFFE44854)
-                            )
+                            .width(32.dp)
                             .semantics { contentDescription = "Weekly goal: $status" }
-                            .testTag("status-${activity.id}-${week.monday}")
-                    )
+                            .testTag("status-${activity.id}-${week.monday}"),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(22.dp)
+                                .clip(RoundedCornerShape(4.dp))
+                                .background(
+                                    if (progress.isGoalMet == true) Color(0xFF55B52A)
+                                    else Color(0xFFE44854)
+                                )
+                        )
+                    }
                 }
             }
         }

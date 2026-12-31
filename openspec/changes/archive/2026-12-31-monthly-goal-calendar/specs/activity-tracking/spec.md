@@ -33,6 +33,10 @@ The system SHALL provide a month-only report that shows every activity in its ow
 - **WHEN** a complete week is shown in the monthly report
 - **THEN** its date range appears to the left of the daily status cells in `dd.mm - dd.mm` format, and the weekly status appears to the right of those cells
 
+#### Scenario: Label the calendar columns
+- **WHEN** an activity's monthly calendar is shown
+- **THEN** the seven compact day columns are labeled Monday through Sunday and the rightmost weekly status column is labeled as the week result
+
 #### Scenario: Keep the report month-only
 - **WHEN** the user views the report
 - **THEN** the report provides month navigation without a separate week or year view

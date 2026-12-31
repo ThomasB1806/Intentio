@@ -2,11 +2,11 @@
 <project version="4">
   <component name="deploymentTargetSelector">
     <selectionStates>
-      <SelectionState runConfigName="app">
+      <SelectionState runConfigName="Base">
         <option name="selectionMode" value="DROPDOWN" />
         <DialogSelection />
       </SelectionState>
-      <SelectionState runConfigName="Base">
+      <SelectionState runConfigName="Intentio">
         <option name="selectionMode" value="DROPDOWN" />
         <DialogSelection />
       </SelectionState>

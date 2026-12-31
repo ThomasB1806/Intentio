@@ -154,6 +154,10 @@ class ReportsScreenTest {
             }
         }
 
+        composeRule.waitUntil(timeoutMillis = 5_000) {
+            composeRule.onAllNodesWithTag("report-category-$categoryId")
+                .fetchSemanticsNodes().isNotEmpty()
+        }
         composeRule.onAllNodesWithTag("report-category-$categoryId").assertCountEquals(1)
         composeRule.onNodeWithTag("toggle-report-category-$categoryId").performClick()
         composeRule.onAllNodesWithTag("activity-$activityId").assertCountEquals(0)
@@ -250,10 +254,56 @@ class ReportsScreenTest {
     }
 
     @Test
+    fun reportContentUsesConsistentHorizontalInsets() {
+        lateinit var activityId: String
+        lateinit var categoryId: String
+        runBlocking {
+            categoryId = repository.createCategory("Health")
+            activityId = repository.createActivity("Fitness", categoryId)
+            setActivityCreationDate(activityId, LocalDate.parse("2021-05-03"))
+            repository.setGoal(activityId, WeeklyGoal(activityId, GoalMode.MINIMUM, 2))
+        }
+        composeRule.setContent {
+            MaterialTheme {
+                ReportsScreen(
+                    repository,
+                    initialDate = LocalDate.parse("2021-05-15"),
+                    modifier = Modifier.widthIn(max = 400.dp)
+                )
+            }
+        }
+
+        val weekMonday = LocalDate.parse("2021-05-03")
+        composeRule.waitUntil(timeoutMillis = 5_000) {
+            composeRule.onAllNodesWithTag("status-$activityId-$weekMonday")
+                .fetchSemanticsNodes().isNotEmpty()
+        }
+
+        val categoryBounds = composeRule.onNodeWithTag("report-category-$categoryId")
+            .fetchSemanticsNode().boundsInRoot
+        val dateBounds = composeRule.onNodeWithTag("week-range-$activityId-$weekMonday")
+            .fetchSemanticsNode().boundsInRoot
+        val summaryBounds = composeRule.onNodeWithTag("goal-summary-$activityId")
+            .fetchSemanticsNode().boundsInRoot
+        val resultBounds = composeRule.onNodeWithTag("status-$activityId-$weekMonday")
+            .fetchSemanticsNode().boundsInRoot
+        val legendBounds = composeRule.onNodeWithTag("legend-unrecorded")
+            .fetchSemanticsNode().boundsInRoot
+        val insetPx = with(composeRule.density) { 16.dp.toPx() }
+
+        assertTrue("Date range should be inset from the card", dateBounds.left - categoryBounds.left >= insetPx - 1f)
+        assertTrue("Goal summary should be inset from the card", categoryBounds.right - summaryBounds.right >= insetPx - 1f)
+        assertTrue("Weekly result should be inset from the card", categoryBounds.right - resultBounds.right >= insetPx - 1f)
+        assertTrue("Goal summary and weekly result should share a trailing edge", kotlin.math.abs(summaryBounds.right - resultBounds.right) <= 1f)
+        assertTrue("Legend should align inside the card's leading edge", legendBounds.left - categoryBounds.left >= insetPx - 1f)
+    }
+
+    @Test
     fun calendarGridFitsNarrowPhoneWidthWithoutColumnOverlap() {
         lateinit var activityId: String
+        lateinit var categoryId: String
         runBlocking {
-            val categoryId = repository.createCategory("Health")
+            categoryId = repository.createCategory("Health")
             activityId = repository.createActivity("Fitness", categoryId)
             setActivityCreationDate(activityId, LocalDate.parse("2021-04-26"))
             repository.setGoal(activityId, WeeklyGoal(activityId, GoalMode.MINIMUM, 2))
@@ -278,6 +328,14 @@ class ReportsScreenTest {
             composeRule.onAllNodesWithTag("weekday-$activityId-$label").assertCountEquals(1)
         }
         val weekMonday = LocalDate.parse("2021-05-03")
+        composeRule.onNodeWithTag("week-range-$activityId-$weekMonday")
+            .assertTextEquals("03.05 - 09.05")
+        (0..6).forEach { dayOffset ->
+            val date = weekMonday.plusDays(dayOffset.toLong())
+            composeRule.onAllNodesWithTag("day-cell-$activityId-$date").assertCountEquals(1)
+        }
+        val categoryBounds = composeRule.onNodeWithTag("report-category-$categoryId")
+            .fetchSemanticsNode().boundsInRoot
         val rangeBounds = composeRule.onNodeWithTag("week-range-$activityId-$weekMonday")
             .fetchSemanticsNode().boundsInRoot
         val weekRowBounds = composeRule.onNodeWithTag("calendar-week-$activityId-$weekMonday")
@@ -290,13 +348,22 @@ class ReportsScreenTest {
             .fetchSemanticsNode().boundsInRoot
         val statusBounds = composeRule.onNodeWithTag("status-$activityId-$weekMonday")
             .fetchSemanticsNode().boundsInRoot
+        val insetPx = with(composeRule.density) { 16.dp.toPx() }
 
         assertTrue(rangeBounds.right <= mondayBounds.left)
+        assertTrue("Date range should remain inside the card inset", rangeBounds.left - categoryBounds.left >= insetPx - 1f)
+        assertTrue("Day cells should remain inside the card inset", categoryBounds.right - sundayBounds.right >= insetPx - 1f)
         val dayGap = tuesdayBounds.left - mondayBounds.right
         val weeklyStatusGap = statusBounds.left - sundayBounds.right
-        assertTrue("Day cells should stay grouped", dayGap < weeklyStatusGap)
-        assertTrue("Day grid should expand across available week width", weeklyStatusGap > dayGap)
-        assertTrue("Weekly status should reach the row's right edge", weekRowBounds.right - statusBounds.right < weeklyStatusGap / 2)
+        assertTrue(
+            "Day cells should stay grouped (day gap=$dayGap, result gap=$weeklyStatusGap, " +
+                "row width=${weekRowBounds.width}, card width=${categoryBounds.width}, " +
+                "card right=${categoryBounds.right}, status right=${statusBounds.right})",
+            dayGap < weeklyStatusGap
+        )
+        assertTrue("Day grid should leave space before the weekly result", weeklyStatusGap > dayGap)
+        assertTrue("Weekly status should remain inside the card inset", categoryBounds.right - statusBounds.right >= insetPx - 1f)
+        assertTrue("Weekly status should align with the report content edge", weekRowBounds.right - statusBounds.right < 1f)
         assertTrue(sundayBounds.right <= statusBounds.left)
     }
 

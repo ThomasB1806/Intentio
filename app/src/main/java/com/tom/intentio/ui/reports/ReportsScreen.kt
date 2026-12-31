@@ -3,6 +3,7 @@ package com.tom.intentio.ui.reports
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -209,7 +210,7 @@ fun ReportsScreen(
 @Composable
 private fun ReportStatusLegend() {
     Row(
-        modifier = Modifier.fillMaxWidth().testTag("report-status-legend"),
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).testTag("report-status-legend"),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -241,6 +242,23 @@ private fun ActivityMonthReport(
     weeks: List<WeekRange>,
     goal: WeeklyGoal?,
     outcomes: List<DailyOutcome>
+) {
+    BoxWithConstraints(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp)
+    ) {
+        val metrics = if (maxWidth < 250.dp) compactReportCalendarMetrics
+        else standardReportCalendarMetrics
+        ActivityMonthReportContent(activity, weeks, goal, outcomes, metrics)
+    }
+}
+
+@Composable
+private fun ActivityMonthReportContent(
+    activity: TrackedActivity,
+    weeks: List<WeekRange>,
+    goal: WeeklyGoal?,
+    outcomes: List<DailyOutcome>,
+    metrics: ReportCalendarMetrics
 ) {
     val progressByWeek = weeks.associateWith { week ->
         WeeklyProgressCalculator.calculate(
@@ -282,10 +300,10 @@ private fun ActivityMonthReport(
             modifier = Modifier.fillMaxWidth().testTag("calendar-header-${activity.id}"),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Spacer(modifier = Modifier.width(68.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            Spacer(modifier = Modifier.width(metrics.dateColumnWidth))
+            Row(horizontalArrangement = Arrangement.spacedBy(metrics.daySpacing)) {
                 listOf("Mo", "Tu", "We", "Th", "Fr", "Sa", "Su").forEach { dayLabel ->
-                    Box(modifier = Modifier.size(18.dp), contentAlignment = Alignment.Center) {
+                    Box(modifier = Modifier.size(metrics.dayCellSize), contentAlignment = Alignment.Center) {
                         Text(
                             dayLabel,
                             modifier = Modifier.testTag("weekday-${activity.id}-$dayLabel"),
@@ -295,7 +313,7 @@ private fun ActivityMonthReport(
                 }
             }
             Spacer(modifier = Modifier.weight(1f))
-            Box(modifier = Modifier.width(32.dp), contentAlignment = Alignment.Center) {
+            Box(modifier = Modifier.width(metrics.resultColumnWidth), contentAlignment = Alignment.Center) {
                 Text(
                     "Week",
                     modifier = Modifier.testTag("weekday-${activity.id}-Week"),
@@ -316,12 +334,12 @@ private fun ActivityMonthReport(
             ) {
                 Text(
                     text = "${week.monday.format(WEEK_DATE_FORMAT)} - ${week.sunday.format(WEEK_DATE_FORMAT)}",
-                    modifier = Modifier.width(68.dp).testTag("week-range-${activity.id}-${week.monday}"),
+                    modifier = Modifier.width(metrics.dateColumnWidth).testTag("week-range-${activity.id}-${week.monday}"),
                     style = MaterialTheme.typography.labelSmall
                 )
                 Row(
                     modifier = Modifier.testTag("day-grid-${activity.id}-${week.monday}"),
-                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    horizontalArrangement = Arrangement.spacedBy(metrics.daySpacing)
                 ) {
                     (0..6).forEach { dayOffset ->
                         val date = week.monday.plusDays(dayOffset.toLong())
@@ -333,7 +351,7 @@ private fun ActivityMonthReport(
                         }
                         Box(
                             modifier = Modifier
-                                .size(18.dp)
+                                .size(metrics.dayCellSize)
                                 .clip(RoundedCornerShape(4.dp))
                                 .background(statusColor)
                                 .semantics {
@@ -348,7 +366,7 @@ private fun ActivityMonthReport(
                     Text(
                         progress.yesDays.toString(),
                         modifier = Modifier
-                            .width(32.dp)
+                            .width(metrics.resultColumnWidth)
                             .semantics {
                                 contentDescription = "${progress.yesDays} ${progress.yesDays.dayLabel()}"
                             }
@@ -360,7 +378,7 @@ private fun ActivityMonthReport(
                     val status = progress.statusLabel() ?: "No status"
                     Box(
                         modifier = Modifier
-                            .width(32.dp)
+                            .width(metrics.resultColumnWidth)
                             .semantics { contentDescription = "Weekly goal: $status" }
                             .testTag("status-${activity.id}-${week.monday}"),
                         contentAlignment = Alignment.Center
@@ -381,6 +399,27 @@ private fun ActivityMonthReport(
         HorizontalDivider(modifier = Modifier.padding(top = 4.dp))
     }
 }
+
+private data class ReportCalendarMetrics(
+    val dateColumnWidth: androidx.compose.ui.unit.Dp,
+    val dayCellSize: androidx.compose.ui.unit.Dp,
+    val daySpacing: androidx.compose.ui.unit.Dp,
+    val resultColumnWidth: androidx.compose.ui.unit.Dp
+)
+
+private val standardReportCalendarMetrics = ReportCalendarMetrics(
+    dateColumnWidth = 68.dp,
+    dayCellSize = 18.dp,
+    daySpacing = 4.dp,
+    resultColumnWidth = 32.dp
+)
+
+private val compactReportCalendarMetrics = ReportCalendarMetrics(
+    dateColumnWidth = 64.dp,
+    dayCellSize = 16.dp,
+    daySpacing = 3.dp,
+    resultColumnWidth = 28.dp
+)
 
 private fun com.tom.intentio.domain.WeeklyProgress.statusLabel(): String? = when {
     goalMode == null -> null

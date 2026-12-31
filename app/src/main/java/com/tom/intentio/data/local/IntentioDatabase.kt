@@ -1,8 +1,11 @@
 package com.tom.intentio.data.local
 
 import androidx.room.Database
+import androidx.room.migration.Migration
 import androidx.room.RoomDatabase
 import androidx.room.TypeConverters
+import androidx.sqlite.db.SupportSQLiteDatabase
+import java.time.LocalDate
 
 @Database(
     entities = [
@@ -11,7 +14,7 @@ import androidx.room.TypeConverters
         WeeklyGoalRecord::class,
         DailyOutcomeRecord::class
     ],
-    version = 1,
+    version = 2,
     exportSchema = true
 )
 @TypeConverters(TrackingConverters::class)
@@ -23,5 +26,23 @@ abstract class IntentioDatabase : RoomDatabase() {
 
     companion object {
         const val DATABASE_NAME = "intentio.db"
+
+        val MIGRATION_1_2 = object : Migration(1, 2) {
+            override fun migrate(database: SupportSQLiteDatabase) {
+                database.execSQL(
+                    "ALTER TABLE activities ADD COLUMN createdDate TEXT NOT NULL DEFAULT '1970-01-01'"
+                )
+                database.execSQL(
+                    """
+                    UPDATE activities
+                    SET createdDate = COALESCE(
+                        (SELECT MIN(date) FROM daily_outcomes WHERE daily_outcomes.activityId = activities.id),
+                        ?
+                    )
+                    """.trimIndent(),
+                    arrayOf(LocalDate.now().toString())
+                )
+            }
+        }
     }
 }

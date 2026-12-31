@@ -34,8 +34,8 @@ interface ActivityDao {
     @Insert
     suspend fun insert(activity: ActivityRecord)
 
-    @Update
-    suspend fun update(activity: ActivityRecord)
+    @Query("UPDATE activities SET name = :name, categoryId = :categoryId WHERE id = :id")
+    suspend fun updateDetails(id: String, name: String, categoryId: String)
 }
 
 @Dao
@@ -55,10 +55,10 @@ interface WeeklyGoalDao {
 
 @Dao
 interface DailyOutcomeDao {
-    @Query("SELECT * FROM daily_outcomes WHERE date = :date ORDER BY activityId")
+    @Query("SELECT * FROM daily_outcomes WHERE date = :date AND value = 1 ORDER BY activityId")
     fun observeForDate(date: LocalDate): Flow<List<DailyOutcomeRecord>>
 
-    @Query("SELECT * FROM daily_outcomes WHERE date BETWEEN :startDate AND :endDate ORDER BY date, activityId")
+    @Query("SELECT * FROM daily_outcomes WHERE date BETWEEN :startDate AND :endDate AND value = 1 ORDER BY date, activityId")
     fun observeBetween(startDate: LocalDate, endDate: LocalDate): Flow<List<DailyOutcomeRecord>>
 
     @Query("SELECT * FROM daily_outcomes WHERE activityId = :activityId AND date = :date")

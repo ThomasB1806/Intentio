@@ -64,6 +64,10 @@ fun ReportsScreen(
     val activities by repository.observeActivities().collectAsState(initial = emptyList())
     val goals by repository.observeGoals().collectAsState(initial = emptyList())
     val goalsByActivity = goals.associateBy { it.activityId }
+    val weeksByActivity = activities.associate { activity ->
+        val firstWeek = WeekRange.containing(activity.createdDate).monday
+        activity.id to weeks.filter { !it.monday.isBefore(firstWeek) }
+    }
 
     Column(
         modifier = modifier
@@ -100,13 +104,15 @@ fun ReportsScreen(
             Text("No activities to report.")
         } else {
             categories.forEach { category ->
-                val categoryActivities = activities.filter { it.categoryId == category.id }
+                val categoryActivities = activities.filter {
+                    it.categoryId == category.id && weeksByActivity.getValue(it.id).isNotEmpty()
+                }
                 if (categoryActivities.isNotEmpty()) {
                     Text(category.name, style = MaterialTheme.typography.titleSmall)
                     categoryActivities.forEach { activity ->
                         ActivityMonthReport(
                             activity = activity,
-                            weeks = weeks,
+                            weeks = weeksByActivity.getValue(activity.id),
                             goal = goalsByActivity[activity.id],
                             outcomes = outcomes
                         )
@@ -125,9 +131,8 @@ private fun ReportStatusLegend() {
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        LegendItem("No data", MaterialTheme.colorScheme.surfaceVariant, "legend-no-data")
-        LegendItem("Yes / met", Color(0xFF55B52A), "legend-met")
-        LegendItem("No / missed", Color(0xFFE44854), "legend-missed")
+        LegendItem("Not recorded", MaterialTheme.colorScheme.surfaceVariant, "legend-unrecorded")
+        LegendItem("Yes", Color(0xFF55B52A), "legend-yes")
     }
 }
 
@@ -238,11 +243,11 @@ private fun ActivityMonthReport(
                 ) {
                     (0..6).forEach { dayOffset ->
                         val date = week.monday.plusDays(dayOffset.toLong())
-                        val outcome = outcomesByDate[date]?.value
-                        val (statusLabel, statusColor) = when (outcome) {
-                            true -> "Yes" to Color(0xFF55B52A)
-                            false -> "No" to Color(0xFFE44854)
-                            null -> "No data" to MaterialTheme.colorScheme.surfaceVariant
+                        val outcome = outcomesByDate[date]
+                        val (statusLabel, statusColor) = if (outcome != null) {
+                            "Yes" to Color(0xFF55B52A)
+                        } else {
+                            "Not recorded" to MaterialTheme.colorScheme.surfaceVariant
                         }
                         Box(
                             modifier = Modifier

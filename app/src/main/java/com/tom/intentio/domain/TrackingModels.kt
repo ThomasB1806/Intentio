@@ -15,7 +15,8 @@ data class Category(
 data class TrackedActivity(
     val id: String,
     val categoryId: String,
-    val name: String
+    val name: String,
+    val createdDate: LocalDate
 )
 
 data class WeeklyGoal(
@@ -27,6 +28,5 @@ data class WeeklyGoal(
 data class DailyOutcome(
     val id: String,
     val activityId: String,
-    val date: LocalDate,
-    val value: Boolean
+    val date: LocalDate
 )

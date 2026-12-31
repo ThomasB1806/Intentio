@@ -19,6 +19,7 @@ import com.tom.intentio.data.local.IntentioDatabase
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.After
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
@@ -78,6 +79,20 @@ class SettingsScreenTest {
             composeRule.onNodeWithText("Bike").assertIsDisplayed()
             composeRule.onNodeWithText("Minimum 2 days per week").assertIsDisplayed()
         }
+    }
+
+    @Test
+    fun categoryNamesPreserveGermanUmlauts() {
+        composeRule.setContent { MaterialTheme { SettingsScreen(repository) } }
+
+        composeRule.onNodeWithText("Add category").performClick()
+        composeRule.onNodeWithTag("category-name").performTextInput("Ernährung")
+        composeRule.onNodeWithTag("category-save").performClick()
+        composeRule.waitForIdle()
+
+        val category = runBlocking { repository.observeCategories().first().single() }
+        assertEquals("Ernährung", category.name)
+        composeRule.onNodeWithText("Ernährung").assertIsDisplayed()
     }
 
     @Test

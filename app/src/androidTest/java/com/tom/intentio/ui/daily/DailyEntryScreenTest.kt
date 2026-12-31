@@ -2,9 +2,11 @@ package com.tom.intentio.ui.daily
 
 import androidx.activity.ComponentActivity
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -23,7 +25,6 @@ import java.util.Locale
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.After
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
@@ -53,30 +54,28 @@ class DailyEntryScreenTest {
     }
 
     @Test
-    fun navigationLoadsReplacesAndClearsDailyOutcome() {
+    fun navigationLoadsAndClearsPositiveDailyOutcome() {
         val date = LocalDate.parse("2026-12-21")
         lateinit var activityId: String
         runBlocking {
             val categoryId = repository.createCategory("Sport")
             activityId = repository.createActivity("Fitness", categoryId)
-            repository.recordOutcome(activityId, date, true)
+            repository.recordOutcome(activityId, date)
         }
         composeRule.setContent {
             MaterialTheme { DailyEntryScreen(repository, initialDate = date) }
         }
 
         composeRule.onNodeWithTag("outcome-$activityId-yes").assertIsSelected()
-        composeRule.onNodeWithTag("outcome-$activityId-no").performClick()
-        composeRule.waitForIdle()
-        composeRule.onNodeWithTag("outcome-$activityId-no").assertIsSelected()
-        runBlocking {
-            assertFalse(repository.observeOutcomesForDate(date).first().single().value)
-        }
-
         composeRule.onNodeWithTag("outcome-$activityId-unset").performClick()
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("outcome-$activityId-unset").assertIsSelected()
         runBlocking { assertTrue(repository.observeOutcomesForDate(date).first().isEmpty()) }
+
+        composeRule.onNodeWithTag("outcome-$activityId-yes").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("outcome-$activityId-yes").assertIsSelected()
+        runBlocking { assertTrue(repository.observeOutcomesForDate(date).first().isNotEmpty()) }
 
         composeRule.onNodeWithTag("previous-day").performClick()
         composeRule.onNodeWithTag("selected-date")
@@ -84,6 +83,22 @@ class DailyEntryScreenTest {
         composeRule.onNodeWithTag("next-day").performClick()
         composeRule.onNodeWithTag("selected-date")
             .assertTextEquals(date.format(displayDateFormatter()))
+    }
+
+    @Test
+    fun notRecordedIsDefaultAndNoControlIsAbsent() {
+        val date = LocalDate.parse("2026-12-21")
+        lateinit var activityId: String
+        runBlocking {
+            val categoryId = repository.createCategory("Sport")
+            activityId = repository.createActivity("Fitness", categoryId)
+        }
+        composeRule.setContent {
+            MaterialTheme { DailyEntryScreen(repository, initialDate = date) }
+        }
+
+        composeRule.onNodeWithTag("outcome-$activityId-unset").assertIsSelected()
+        composeRule.onAllNodesWithTag("outcome-$activityId-no").assertCountEquals(0)
     }
 
     @Test

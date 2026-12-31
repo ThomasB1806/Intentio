@@ -3,6 +3,7 @@ package com.tom.intentio.data.local
 import androidx.room.Entity
 import androidx.room.ForeignKey
 import androidx.room.Index
+import androidx.room.ColumnInfo
 import androidx.room.PrimaryKey
 import androidx.room.TypeConverter
 import com.tom.intentio.domain.GoalMode
@@ -29,7 +30,9 @@ data class CategoryRecord(
 data class ActivityRecord(
     @PrimaryKey val id: String,
     val categoryId: String,
-    val name: String
+    val name: String,
+    @ColumnInfo(defaultValue = "'1970-01-01'")
+    val createdDate: LocalDate
 )
 
 @Entity(

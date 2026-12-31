@@ -26,7 +26,7 @@ object WeeklyProgressCalculator {
     ): WeeklyProgress {
         require(goal == null || goal.activityId == activityId)
         val yesDays = outcomes.asSequence()
-            .filter { it.activityId == activityId && it.value }
+            .filter { it.activityId == activityId }
             .map { it.date }
             .distinct()
             .count()

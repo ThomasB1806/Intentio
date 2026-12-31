@@ -9,6 +9,7 @@ import com.tom.intentio.data.local.IntentioDatabase
 class IntentioApplication : Application() {
     val database: IntentioDatabase by lazy {
         Room.databaseBuilder(this, IntentioDatabase::class.java, IntentioDatabase.DATABASE_NAME)
+            .addMigrations(IntentioDatabase.MIGRATION_1_2)
             .build()
     }
 

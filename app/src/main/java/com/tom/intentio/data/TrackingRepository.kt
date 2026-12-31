@@ -27,7 +27,7 @@ interface TrackingRepository {
     suspend fun createActivity(name: String, categoryId: String): String
     suspend fun updateActivity(id: String, name: String, categoryId: String)
     suspend fun setGoal(activityId: String, goal: WeeklyGoal?)
-    suspend fun recordOutcome(activityId: String, date: LocalDate, value: Boolean)
+    suspend fun recordOutcome(activityId: String, date: LocalDate)
     suspend fun clearOutcome(activityId: String, date: LocalDate)
 }
 
@@ -44,7 +44,7 @@ class RoomTrackingRepository(
 
     override fun observeActivities(): Flow<List<TrackedActivity>> =
         activityDao.observeAll().map { records ->
-            records.map { TrackedActivity(it.id, it.categoryId, it.name) }
+            records.map { TrackedActivity(it.id, it.categoryId, it.name, it.createdDate) }
         }
 
     override fun observeGoals(): Flow<List<WeeklyGoal>> =
@@ -54,7 +54,7 @@ class RoomTrackingRepository(
 
     override fun observeOutcomesForDate(date: LocalDate): Flow<List<DailyOutcome>> =
         dailyOutcomeDao.observeForDate(date).map { records ->
-            records.map { DailyOutcome(it.id, it.activityId, it.date, it.value) }
+            records.map { DailyOutcome(it.id, it.activityId, it.date) }
         }
 
     override fun observeOutcomesBetween(
@@ -62,7 +62,7 @@ class RoomTrackingRepository(
         endDate: LocalDate
     ): Flow<List<DailyOutcome>> =
         dailyOutcomeDao.observeBetween(startDate, endDate).map { records ->
-            records.map { DailyOutcome(it.id, it.activityId, it.date, it.value) }
+            records.map { DailyOutcome(it.id, it.activityId, it.date) }
         }
 
     override suspend fun createCategory(name: String): String {
@@ -85,12 +85,12 @@ class RoomTrackingRepository(
 
     override suspend fun createActivity(name: String, categoryId: String): String {
         val id = UUID.randomUUID().toString()
-        activityDao.insert(ActivityRecord(id, categoryId, name))
+        activityDao.insert(ActivityRecord(id, categoryId, name, LocalDate.now()))
         return id
     }
 
     override suspend fun updateActivity(id: String, name: String, categoryId: String) {
-        activityDao.update(ActivityRecord(id, categoryId, name))
+        activityDao.updateDetails(id, name, categoryId)
     }
 
     override suspend fun setGoal(activityId: String, goal: WeeklyGoal?) {
@@ -103,15 +103,15 @@ class RoomTrackingRepository(
         weeklyGoalDao.upsert(WeeklyGoalRecord(activityId, goal.mode, goal.targetDays))
     }
 
-    override suspend fun recordOutcome(activityId: String, date: LocalDate, value: Boolean) {
+    override suspend fun recordOutcome(activityId: String, date: LocalDate) {
         database.withTransaction {
             val existing = dailyOutcomeDao.getByActivityAndDate(activityId, date)
             if (existing == null) {
                 dailyOutcomeDao.insert(
-                    DailyOutcomeRecord(UUID.randomUUID().toString(), activityId, date, value)
+                    DailyOutcomeRecord(UUID.randomUUID().toString(), activityId, date, true)
                 )
             } else {
-                dailyOutcomeDao.updateValue(activityId, date, value)
+                dailyOutcomeDao.updateValue(activityId, date, true)
             }
         }
     }

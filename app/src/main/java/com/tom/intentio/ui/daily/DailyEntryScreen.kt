@@ -96,10 +96,14 @@ fun DailyEntryScreen(
                     OutcomeRow(
                         activity = activity,
                         outcome = outcomesByActivity[activity.id],
-                        onSelect = { value ->
+                        onRecord = {
                             coroutineScope.launch {
-                                if (value == null) repository.clearOutcome(activity.id, selectedDate)
-                                else repository.recordOutcome(activity.id, selectedDate, value)
+                                repository.recordOutcome(activity.id, selectedDate)
+                            }
+                        },
+                        onClear = {
+                            coroutineScope.launch {
+                                repository.clearOutcome(activity.id, selectedDate)
                             }
                         }
                     )
@@ -168,7 +172,8 @@ private fun DateSelectionDialog(
 private fun OutcomeRow(
     activity: TrackedActivity,
     outcome: DailyOutcome?,
-    onSelect: (Boolean?) -> Unit
+    onRecord: () -> Unit,
+    onClear: () -> Unit
 ) {
     Column(
         modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
@@ -178,21 +183,15 @@ private fun OutcomeRow(
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             FilterChip(
                 selected = outcome == null,
-                onClick = { onSelect(null) },
+                onClick = onClear,
                 label = { Text("Not recorded") },
                 modifier = Modifier.testTag("outcome-${activity.id}-unset")
             )
             FilterChip(
-                selected = outcome?.value == true,
-                onClick = { onSelect(true) },
+                selected = outcome != null,
+                onClick = onRecord,
                 label = { Text("Yes") },
                 modifier = Modifier.testTag("outcome-${activity.id}-yes")
-            )
-            FilterChip(
-                selected = outcome?.value == false,
-                onClick = { onSelect(false) },
-                label = { Text("No") },
-                modifier = Modifier.testTag("outcome-${activity.id}-no")
             )
         }
     }

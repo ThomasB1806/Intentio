@@ -59,7 +59,7 @@ class MainActivityPersistenceTest {
             repository.observeOutcomesForDate(LocalDate.now()).first()
                 .singleOrNull { it.activityId == activityId }
         }
-        assertTrue(storedOutcome is DailyOutcome && storedOutcome.value)
+        assertTrue(storedOutcome is DailyOutcome)
 
         composeRule.onNodeWithTag("nav-reports").performClick()
         composeRule.onNodeWithTag("report-period-title").assertIsDisplayed()

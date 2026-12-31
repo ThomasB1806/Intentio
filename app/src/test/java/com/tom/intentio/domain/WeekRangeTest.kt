@@ -44,9 +44,9 @@ class WeekRangeTest {
         val activityId = "fitness"
         val week = WeekRange.containing(LocalDate.parse("2026-12-23"))
         val outcomes = listOf(
-            DailyOutcome("inside", activityId, week.monday, true),
-            DailyOutcome("before", activityId, week.monday.minusDays(1), true),
-            DailyOutcome("after", activityId, week.sunday.plusDays(1), true)
+            DailyOutcome("inside", activityId, week.monday),
+            DailyOutcome("before", activityId, week.monday.minusDays(1)),
+            DailyOutcome("after", activityId, week.sunday.plusDays(1))
         )
 
         val progress = WeeklyProgressCalculator.calculate(activityId, week, outcomes, null)

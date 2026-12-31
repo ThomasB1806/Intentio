@@ -47,28 +47,19 @@ class WeeklyProgressCalculatorTest {
     }
 
     @Test
-    fun onlyDistinctYesDatesForTheActivityCount() {
+    fun onlyDistinctRecordedDatesForTheActivityCount() {
         val repeatedDate = LocalDate.parse("2026-12-21")
         val outcomes = listOf(
-            DailyOutcome("one", activityId, repeatedDate, true),
-            DailyOutcome("two", activityId, repeatedDate, true),
-            DailyOutcome("no", activityId, repeatedDate.plusDays(1), false),
-            DailyOutcome("other", "cycling", repeatedDate.plusDays(2), true)
+            DailyOutcome("one", activityId, repeatedDate),
+            DailyOutcome("two", activityId, repeatedDate),
+            DailyOutcome("other", "cycling", repeatedDate.plusDays(2))
         )
 
         assertEquals(1, WeeklyProgressCalculator.calculate(activityId, outcomes, null).yesDays)
     }
 
     @Test
-    fun explicitNoAndUnrecordedDatesBothContributeZero() {
-        val explicitNo = DailyOutcome(
-            "no",
-            activityId,
-            LocalDate.parse("2026-12-21"),
-            false
-        )
-
-        assertEquals(0, WeeklyProgressCalculator.calculate(activityId, listOf(explicitNo), null).yesDays)
+    fun unrecordedDatesContributeZero() {
         assertEquals(0, WeeklyProgressCalculator.calculate(activityId, emptyList(), null).yesDays)
     }
 
@@ -77,8 +68,7 @@ class WeeklyProgressCalculatorTest {
             DailyOutcome(
                 id = "outcome-$offset",
                 activityId = activityId,
-                date = LocalDate.parse("2026-12-21").plusDays(offset.toLong()),
-                value = true
+                date = LocalDate.parse("2026-12-21").plusDays(offset.toLong())
             )
         }
 }

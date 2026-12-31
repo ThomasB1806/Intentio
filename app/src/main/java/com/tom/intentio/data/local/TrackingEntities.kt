@@ -6,13 +6,16 @@ import androidx.room.Index
 import androidx.room.ColumnInfo
 import androidx.room.PrimaryKey
 import androidx.room.TypeConverter
+import com.tom.intentio.domain.DEFAULT_CATEGORY_ICON_KEY
 import com.tom.intentio.domain.GoalMode
 import java.time.LocalDate
 
 @Entity(tableName = "categories")
 data class CategoryRecord(
     @PrimaryKey val id: String,
-    val name: String
+    val name: String,
+    @ColumnInfo(defaultValue = "'folder'")
+    val iconKey: String = DEFAULT_CATEGORY_ICON_KEY
 )
 
 @Entity(

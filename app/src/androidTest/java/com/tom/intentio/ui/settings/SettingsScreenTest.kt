@@ -4,7 +4,9 @@ import androidx.activity.ComponentActivity
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -57,6 +59,7 @@ class SettingsScreenTest {
             composeRule.onNodeWithTag("category-save").performClick()
             composeRule.waitForIdle()
             val categoryId = repository.observeCategories().first().single().id
+            composeRule.onNodeWithText("0 activities").assertIsDisplayed()
 
             composeRule.onNodeWithTag("add-activity").performClick()
             composeRule.onNodeWithTag("activity-name").performTextInput("Cycling")
@@ -68,6 +71,7 @@ class SettingsScreenTest {
             val activityId = repository.observeActivities().first().single().id
 
             composeRule.onNodeWithText("Cycling").assertIsDisplayed()
+            composeRule.onNodeWithText("1 activity").assertIsDisplayed()
             composeRule.onNodeWithText("Minimum 2 days per week").assertIsDisplayed()
             composeRule.onNodeWithTag("delete-category-$categoryId").assertIsNotEnabled()
 
@@ -96,6 +100,35 @@ class SettingsScreenTest {
     }
 
     @Test
+    fun categoryIconCanBeSelectedAndRetainedWhenEditing() {
+        composeRule.setContent { MaterialTheme { SettingsScreen(repository) } }
+
+        composeRule.onNodeWithText("Add category").performClick()
+        composeRule.onNodeWithTag("category-name").performTextInput("Health")
+        composeRule.onNodeWithTag("category-icon-star").performClick()
+        composeRule.onNodeWithTag("category-icon-star").assertIsSelected()
+        composeRule.onNodeWithTag("category-icon-heart").performClick()
+        composeRule.onNodeWithTag("category-icon-heart").assertIsSelected()
+        composeRule.onNodeWithTag("category-save").performClick()
+        composeRule.waitForIdle()
+
+        val category = runBlocking { repository.observeCategories().first().single() }
+        assertEquals("heart", category.iconKey)
+        composeRule.onNodeWithContentDescription("Health category icon").assertIsDisplayed()
+
+        composeRule.onNodeWithTag("edit-category-${category.id}").performClick()
+        composeRule.onNodeWithTag("category-icon-running").performClick()
+        composeRule.onNodeWithTag("category-icon-running").assertIsSelected()
+        composeRule.onNodeWithTag("category-save").performClick()
+        composeRule.waitForIdle()
+
+        assertEquals(
+            "running",
+            runBlocking { repository.observeCategories().first().single().iconKey }
+        )
+    }
+
+    @Test
     fun rejectsTargetOutsideSupportedIntegerRange() {
         runBlocking {
             val categoryId = repository.createCategory("Health")
@@ -112,5 +145,21 @@ class SettingsScreenTest {
             composeRule.onNodeWithText("Enter a whole number of 0 or more.").assertIsDisplayed()
             assertTrue(repository.observeActivities().first().isEmpty())
         }
+    }
+
+    @Test
+    fun emptyCategoryCanBeDeleted() {
+        composeRule.setContent { MaterialTheme { SettingsScreen(repository) } }
+
+        composeRule.onNodeWithText("Add category").performClick()
+        composeRule.onNodeWithTag("category-name").performTextInput("Temporary")
+        composeRule.onNodeWithTag("category-save").performClick()
+        composeRule.waitForIdle()
+
+        val category = runBlocking { repository.observeCategories().first().single() }
+        composeRule.onNodeWithTag("delete-category-${category.id}").performClick()
+        composeRule.waitForIdle()
+
+        assertTrue(runBlocking { repository.observeCategories().first().isEmpty() })
     }
 }

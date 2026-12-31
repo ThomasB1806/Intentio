@@ -9,8 +9,10 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.ui.unit.dp
 import androidx.room.Room
@@ -77,6 +79,10 @@ class ReportsScreenTest {
             MaterialTheme { ReportsScreen(repository, initialDate = initialDate) }
         }
 
+        composeRule.waitUntil(timeoutMillis = 5_000) {
+            composeRule.onAllNodesWithTag("calendar-week-$activityId-2021-11-29")
+                .fetchSemanticsNodes().isNotEmpty()
+        }
         composeRule.onNodeWithTag("report-period-title").assertTextEquals("December 2021")
         composeRule.onAllNodesWithTag("calendar-week-$activityId-2021-11-29").assertCountEquals(1)
         composeRule.onAllNodesWithTag("calendar-week-$activityId-2021-12-27").assertCountEquals(1)
@@ -90,6 +96,9 @@ class ReportsScreenTest {
         composeRule.onAllNodesWithTag("status-$activityId-2021-11-29").assertCountEquals(0)
         composeRule.onNodeWithTag("status-$goalActivityId-2021-12-13")
             .assertContentDescriptionEquals("Weekly goal: Achieved")
+        composeRule.onNodeWithContentDescription("Sport category icon")
+            .performScrollTo()
+            .assertIsDisplayed()
     }
 
     @Test
@@ -127,8 +136,9 @@ class ReportsScreenTest {
     fun activitySectionsShowYesAndNotRecordedDays() {
         lateinit var activityId: String
         lateinit var secondActivityId: String
+        lateinit var categoryId: String
         runBlocking {
-            val categoryId = repository.createCategory("Sport")
+            categoryId = repository.createCategory("Sport")
             activityId = repository.createActivity("Cycling", categoryId)
             secondActivityId = repository.createActivity("Running", categoryId)
             setActivityCreationDate(activityId, LocalDate.parse("2021-05-03"))
@@ -144,6 +154,14 @@ class ReportsScreenTest {
             }
         }
 
+        composeRule.onAllNodesWithTag("report-category-$categoryId").assertCountEquals(1)
+        composeRule.onNodeWithTag("toggle-report-category-$categoryId").performClick()
+        composeRule.onAllNodesWithTag("activity-$activityId").assertCountEquals(0)
+        composeRule.onNodeWithTag("toggle-report-category-$categoryId").performClick()
+        composeRule.waitUntil(timeoutMillis = 5_000) {
+            composeRule.onAllNodesWithTag("activity-$activityId")
+                .fetchSemanticsNodes().isNotEmpty()
+        }
         composeRule.onAllNodesWithTag("activity-$activityId").assertCountEquals(1)
         composeRule.onAllNodesWithTag("activity-$secondActivityId").assertCountEquals(1)
         composeRule.onNodeWithTag("day-cell-$activityId-2021-05-03")

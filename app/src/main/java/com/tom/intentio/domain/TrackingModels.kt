@@ -2,6 +2,8 @@ package com.tom.intentio.domain
 
 import java.time.LocalDate
 
+const val DEFAULT_CATEGORY_ICON_KEY = "folder"
+
 enum class GoalMode {
     MINIMUM,
     MAXIMUM
@@ -9,7 +11,8 @@ enum class GoalMode {
 
 data class Category(
     val id: String,
-    val name: String
+    val name: String,
+    val iconKey: String
 )
 
 data class TrackedActivity(

@@ -7,6 +7,7 @@ import com.tom.intentio.data.local.DailyOutcomeRecord
 import com.tom.intentio.data.local.IntentioDatabase
 import com.tom.intentio.data.local.WeeklyGoalRecord
 import com.tom.intentio.domain.Category
+import com.tom.intentio.domain.DEFAULT_CATEGORY_ICON_KEY
 import com.tom.intentio.domain.DailyOutcome
 import com.tom.intentio.domain.TrackedActivity
 import com.tom.intentio.domain.WeeklyGoal
@@ -21,8 +22,15 @@ interface TrackingRepository {
     fun observeGoals(): Flow<List<WeeklyGoal>>
     fun observeOutcomesForDate(date: LocalDate): Flow<List<DailyOutcome>>
     fun observeOutcomesBetween(startDate: LocalDate, endDate: LocalDate): Flow<List<DailyOutcome>>
-    suspend fun createCategory(name: String): String
-    suspend fun updateCategory(id: String, name: String)
+    suspend fun createCategory(
+        name: String,
+        iconKey: String = DEFAULT_CATEGORY_ICON_KEY
+    ): String
+    suspend fun updateCategory(
+        id: String,
+        name: String,
+        iconKey: String = DEFAULT_CATEGORY_ICON_KEY
+    )
     suspend fun deleteCategory(id: String): Boolean
     suspend fun createActivity(name: String, categoryId: String): String
     suspend fun updateActivity(id: String, name: String, categoryId: String)
@@ -40,7 +48,9 @@ class RoomTrackingRepository(
     private val dailyOutcomeDao = database.dailyOutcomeDao()
 
     override fun observeCategories(): Flow<List<Category>> =
-        categoryDao.observeAll().map { records -> records.map { Category(it.id, it.name) } }
+        categoryDao.observeAll().map { records ->
+            records.map { Category(it.id, it.name, it.iconKey) }
+        }
 
     override fun observeActivities(): Flow<List<TrackedActivity>> =
         activityDao.observeAll().map { records ->
@@ -65,14 +75,14 @@ class RoomTrackingRepository(
             records.map { DailyOutcome(it.id, it.activityId, it.date) }
         }
 
-    override suspend fun createCategory(name: String): String {
+    override suspend fun createCategory(name: String, iconKey: String): String {
         val id = UUID.randomUUID().toString()
-        categoryDao.insert(CategoryRecord(id, name))
+        categoryDao.insert(CategoryRecord(id, name, iconKey))
         return id
     }
 
-    override suspend fun updateCategory(id: String, name: String) {
-        categoryDao.update(CategoryRecord(id, name))
+    override suspend fun updateCategory(id: String, name: String, iconKey: String) {
+        categoryDao.update(CategoryRecord(id, name, iconKey))
     }
 
     override suspend fun deleteCategory(id: String): Boolean = database.withTransaction {

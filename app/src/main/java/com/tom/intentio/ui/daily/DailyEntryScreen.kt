@@ -1,20 +1,34 @@
 package com.tom.intentio.ui.daily
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.CalendarMonth
+import androidx.compose.material.icons.outlined.ChevronLeft
+import androidx.compose.material.icons.outlined.ChevronRight
+import androidx.compose.material.icons.outlined.ExpandLess
+import androidx.compose.material.icons.outlined.ExpandMore
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -27,12 +41,16 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.tom.intentio.data.TrackingRepository
 import com.tom.intentio.domain.DailyOutcome
 import com.tom.intentio.domain.TrackedActivity
+import com.tom.intentio.ui.icons.CategoryIcon
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
@@ -53,6 +71,7 @@ fun DailyEntryScreen(
     val outcomesByActivity = outcomes.associateBy { it.activityId }
     val coroutineScope = rememberCoroutineScope()
     var datePickerOpen by remember { mutableStateOf(false) }
+    var collapsedCategoryIds by remember { mutableStateOf(emptySet<String>()) }
 
     Column(
         modifier = modifier
@@ -61,29 +80,50 @@ fun DailyEntryScreen(
             .padding(horizontal = 24.dp, vertical = 20.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
-        Text("Daily entry", style = MaterialTheme.typography.headlineMedium)
         Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            TextButton(
-                modifier = Modifier.testTag("previous-day"),
-                onClick = { selectedEpochDay -= 1 }
-            ) { Text("Previous day") }
-            Text(
-                selectedDate.format(displayDateFormatter()),
-                modifier = Modifier.weight(1f).padding(top = 12.dp).testTag("selected-date"),
-                style = MaterialTheme.typography.titleMedium
+            Icon(
+                Icons.Outlined.CalendarMonth,
+                contentDescription = null,
+                modifier = Modifier.size(32.dp),
+                tint = MaterialTheme.colorScheme.primary
             )
-            TextButton(
-                modifier = Modifier.testTag("next-day"),
-                onClick = { selectedEpochDay += 1 }
-            ) { Text("Next day") }
+            Text("Daily entry", style = MaterialTheme.typography.headlineMedium)
         }
-        OutlinedButton(
-            modifier = Modifier.testTag("open-date-picker"),
-            onClick = { datePickerOpen = true }
-        ) { Text("Choose date") }
+        Surface(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(18.dp),
+            color = MaterialTheme.colorScheme.primaryContainer
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                IconButton(
+                    modifier = Modifier.testTag("previous-day"),
+                    onClick = { selectedEpochDay -= 1 }
+                ) {
+                    Icon(Icons.Outlined.ChevronLeft, contentDescription = "Previous day")
+                }
+                TextButton(
+                    modifier = Modifier.weight(1f).testTag("open-date-picker"),
+                    onClick = { datePickerOpen = true }
+                ) {
+                    Icon(Icons.Outlined.CalendarMonth, contentDescription = null)
+                    Text(
+                        selectedDate.format(displayDateFormatter()),
+                        modifier = Modifier.testTag("selected-date"),
+                        maxLines = 1,
+                        style = MaterialTheme.typography.titleMedium
+                    )
+                }
+                IconButton(
+                    modifier = Modifier.testTag("next-day"),
+                    onClick = { selectedEpochDay += 1 }
+                ) {
+                    Icon(Icons.Outlined.ChevronRight, contentDescription = "Next day")
+                }
+            }
+        }
 
         if (categories.isEmpty() || activities.isEmpty()) {
             Text("Add categories and activities in Settings to begin.")
@@ -91,23 +131,74 @@ fun DailyEntryScreen(
         categories.forEach { category ->
             val categoryActivities = activities.filter { it.categoryId == category.id }
             if (categoryActivities.isNotEmpty()) {
-                Text(category.name, style = MaterialTheme.typography.titleLarge)
-                categoryActivities.forEach { activity ->
-                    OutcomeRow(
-                        activity = activity,
-                        outcome = outcomesByActivity[activity.id],
-                        onRecord = {
-                            coroutineScope.launch {
-                                repository.recordOutcome(activity.id, selectedDate)
-                            }
-                        },
-                        onClear = {
-                            coroutineScope.launch {
-                                repository.clearOutcome(activity.id, selectedDate)
+                val isExpanded = category.id !in collapsedCategoryIds
+                Surface(
+                    modifier = Modifier.fillMaxWidth().testTag("category-section-${category.id}"),
+                    shape = RoundedCornerShape(18.dp),
+                    color = MaterialTheme.colorScheme.surface,
+                    border = androidx.compose.foundation.BorderStroke(
+                        1.dp,
+                        MaterialTheme.colorScheme.outlineVariant
+                    )
+                ) {
+                    Column {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .background(MaterialTheme.colorScheme.primaryContainer)
+                                .padding(start = 16.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            CategoryIcon(category, modifier = Modifier.size(28.dp))
+                            Text(
+                                category.name,
+                                modifier = Modifier.weight(1f),
+                                style = MaterialTheme.typography.titleLarge
+                            )
+                            IconButton(
+                                modifier = Modifier.testTag("toggle-category-${category.id}"),
+                                onClick = {
+                                    collapsedCategoryIds = if (isExpanded) {
+                                        collapsedCategoryIds + category.id
+                                    } else {
+                                        collapsedCategoryIds - category.id
+                                    }
+                                }
+                            ) {
+                                Icon(
+                                    imageVector = if (isExpanded) Icons.Outlined.ExpandLess
+                                    else Icons.Outlined.ExpandMore,
+                                    contentDescription = if (isExpanded) "Collapse ${category.name}"
+                                    else "Expand ${category.name}"
+                                )
                             }
                         }
-                    )
-                    HorizontalDivider()
+                        if (isExpanded) {
+                            Column(
+                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                                verticalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                categoryActivities.forEachIndexed { index, activity ->
+                                    OutcomeRow(
+                                        activity = activity,
+                                        outcome = outcomesByActivity[activity.id],
+                                        onRecord = {
+                                            coroutineScope.launch {
+                                                repository.recordOutcome(activity.id, selectedDate)
+                                            }
+                                        },
+                                        onClear = {
+                                            coroutineScope.launch {
+                                                repository.clearOutcome(activity.id, selectedDate)
+                                            }
+                                        }
+                                    )
+                                    if (index < categoryActivities.lastIndex) HorizontalDivider()
+                                }
+                            }
+                        }
+                    }
                 }
             }
         }
@@ -180,22 +271,54 @@ private fun OutcomeRow(
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         Text(activity.name, style = MaterialTheme.typography.titleMedium)
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            FilterChip(
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(16.dp))
+                .background(MaterialTheme.colorScheme.surfaceVariant)
+                .padding(4.dp)
+        ) {
+            OutcomeOption(
+                label = "Not recorded",
                 selected = outcome == null,
-                onClick = onClear,
-                label = { Text("Not recorded") },
-                modifier = Modifier.testTag("outcome-${activity.id}-unset")
+                modifier = Modifier.weight(1f).testTag("outcome-${activity.id}-unset"),
+                onClick = onClear
             )
-            FilterChip(
+            OutcomeOption(
+                label = "Yes",
                 selected = outcome != null,
-                onClick = onRecord,
-                label = { Text("Yes") },
-                modifier = Modifier.testTag("outcome-${activity.id}-yes")
+                modifier = Modifier.weight(1f).testTag("outcome-${activity.id}-yes"),
+                onClick = onRecord
             )
         }
     }
 }
 
+@Composable
+private fun OutcomeOption(
+    label: String,
+    selected: Boolean,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit
+) {
+    Box(
+        modifier = modifier
+            .height(44.dp)
+            .clip(RoundedCornerShape(12.dp))
+            .background(
+                if (selected) MaterialTheme.colorScheme.primary
+                else MaterialTheme.colorScheme.surfaceVariant
+            )
+            .selectable(selected = selected, role = Role.RadioButton, onClick = onClick),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(
+            label,
+            color = if (selected) MaterialTheme.colorScheme.onPrimary
+            else MaterialTheme.colorScheme.onSurfaceVariant
+        )
+    }
+}
+
 private fun displayDateFormatter(): DateTimeFormatter =
-    DateTimeFormatter.ofLocalizedDate(FormatStyle.FULL).withLocale(Locale.getDefault())
+    DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(Locale.getDefault())

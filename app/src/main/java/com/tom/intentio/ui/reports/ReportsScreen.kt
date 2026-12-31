@@ -1,5 +1,6 @@
 package com.tom.intentio.ui.reports
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -18,14 +19,25 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.BarChart
+import androidx.compose.material.icons.outlined.CalendarMonth
+import androidx.compose.material.icons.outlined.ChevronLeft
+import androidx.compose.material.icons.outlined.ChevronRight
+import androidx.compose.material.icons.outlined.ExpandLess
+import androidx.compose.material.icons.outlined.ExpandMore
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -40,6 +52,7 @@ import com.tom.intentio.domain.TrackedActivity
 import com.tom.intentio.domain.WeeklyGoal
 import com.tom.intentio.domain.WeeklyProgressCalculator
 import com.tom.intentio.domain.WeekRange
+import com.tom.intentio.ui.icons.CategoryIcon
 import java.time.LocalDate
 import java.time.YearMonth
 import java.time.format.DateTimeFormatter
@@ -54,6 +67,7 @@ fun ReportsScreen(
     var selectedMonthStart by rememberSaveable {
         mutableLongStateOf(YearMonth.from(initialDate).atDay(1).toEpochDay())
     }
+    var collapsedCategoryIds by remember { mutableStateOf(emptySet<String>()) }
     val selectedMonth = YearMonth.from(LocalDate.ofEpochDay(selectedMonthStart))
     val weeks = WeekRange.intersecting(selectedMonth)
     val outcomes by repository.observeOutcomesBetween(
@@ -76,28 +90,53 @@ fun ReportsScreen(
             .padding(horizontal = 24.dp, vertical = 20.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
-        Text("Progress", style = MaterialTheme.typography.headlineMedium)
         Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            TextButton(
-                modifier = Modifier.testTag("report-previous"),
-                onClick = {
-                    selectedMonthStart = selectedMonth.minusMonths(1).atDay(1).toEpochDay()
-                }
-            ) { Text("Previous") }
-            Text(
-                text = selectedMonth.format(DateTimeFormatter.ofPattern("MMMM yyyy", Locale.ENGLISH)),
-                modifier = Modifier.padding(top = 12.dp).testTag("report-period-title"),
-                style = MaterialTheme.typography.titleMedium
+            Icon(
+                Icons.Outlined.BarChart,
+                contentDescription = null,
+                modifier = Modifier.size(32.dp),
+                tint = MaterialTheme.colorScheme.primary
             )
-            TextButton(
-                modifier = Modifier.testTag("report-next"),
-                onClick = {
-                    selectedMonthStart = selectedMonth.plusMonths(1).atDay(1).toEpochDay()
+            Text("Progress", style = MaterialTheme.typography.headlineMedium)
+        }
+        Surface(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(18.dp),
+            color = MaterialTheme.colorScheme.primaryContainer
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                IconButton(
+                    modifier = Modifier.testTag("report-previous"),
+                    onClick = {
+                        selectedMonthStart = selectedMonth.minusMonths(1).atDay(1).toEpochDay()
+                    }
+                ) {
+                    Icon(Icons.Outlined.ChevronLeft, contentDescription = "Previous month")
                 }
-            ) { Text("Next") }
+                Row(
+                    modifier = Modifier.weight(1f),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.Center
+                ) {
+                    Icon(Icons.Outlined.CalendarMonth, contentDescription = null)
+                    Text(
+                        text = selectedMonth.format(DateTimeFormatter.ofPattern("MMMM yyyy", Locale.ENGLISH)),
+                        modifier = Modifier.padding(start = 8.dp).testTag("report-period-title"),
+                        style = MaterialTheme.typography.titleMedium
+                    )
+                }
+                IconButton(
+                    modifier = Modifier.testTag("report-next"),
+                    onClick = {
+                        selectedMonthStart = selectedMonth.plusMonths(1).atDay(1).toEpochDay()
+                    }
+                ) {
+                    Icon(Icons.Outlined.ChevronRight, contentDescription = "Next month")
+                }
+            }
         }
 
         if (activities.isEmpty()) {
@@ -108,14 +147,57 @@ fun ReportsScreen(
                     it.categoryId == category.id && weeksByActivity.getValue(it.id).isNotEmpty()
                 }
                 if (categoryActivities.isNotEmpty()) {
-                    Text(category.name, style = MaterialTheme.typography.titleSmall)
-                    categoryActivities.forEach { activity ->
-                        ActivityMonthReport(
-                            activity = activity,
-                            weeks = weeksByActivity.getValue(activity.id),
-                            goal = goalsByActivity[activity.id],
-                            outcomes = outcomes
-                        )
+                    val isExpanded = category.id !in collapsedCategoryIds
+                    Surface(
+                        modifier = Modifier.fillMaxWidth().testTag("report-category-${category.id}"),
+                        shape = RoundedCornerShape(16.dp),
+                        color = MaterialTheme.colorScheme.surface,
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+                    ) {
+                        Column {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .background(MaterialTheme.colorScheme.primaryContainer)
+                                    .padding(start = 12.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                CategoryIcon(category, modifier = Modifier.size(24.dp))
+                                Text(
+                                    category.name,
+                                    modifier = Modifier.weight(1f),
+                                    style = MaterialTheme.typography.titleMedium
+                                )
+                                IconButton(
+                                    modifier = Modifier.testTag("toggle-report-category-${category.id}"),
+                                    onClick = {
+                                        collapsedCategoryIds = if (isExpanded) {
+                                            collapsedCategoryIds + category.id
+                                        } else {
+                                            collapsedCategoryIds - category.id
+                                        }
+                                    }
+                                ) {
+                                    Icon(
+                                        imageVector = if (isExpanded) Icons.Outlined.ExpandLess
+                                        else Icons.Outlined.ExpandMore,
+                                        contentDescription = if (isExpanded) "Collapse ${category.name}"
+                                        else "Expand ${category.name}"
+                                    )
+                                }
+                            }
+                            if (isExpanded) {
+                                categoryActivities.forEach { activity ->
+                                    ActivityMonthReport(
+                                        activity = activity,
+                                        weeks = weeksByActivity.getValue(activity.id),
+                                        goal = goalsByActivity[activity.id],
+                                        outcomes = outcomes
+                                    )
+                                }
+                            }
+                        }
                     }
                 }
             }
@@ -132,7 +214,7 @@ private fun ReportStatusLegend() {
         verticalAlignment = Alignment.CenterVertically
     ) {
         LegendItem("Not recorded", MaterialTheme.colorScheme.surfaceVariant, "legend-unrecorded")
-        LegendItem("Yes", Color(0xFF55B52A), "legend-yes")
+        LegendItem("Yes", MaterialTheme.colorScheme.tertiary, "legend-yes")
     }
 }
 
@@ -245,7 +327,7 @@ private fun ActivityMonthReport(
                         val date = week.monday.plusDays(dayOffset.toLong())
                         val outcome = outcomesByDate[date]
                         val (statusLabel, statusColor) = if (outcome != null) {
-                            "Yes" to Color(0xFF55B52A)
+                            "Yes" to MaterialTheme.colorScheme.tertiary
                         } else {
                             "Not recorded" to MaterialTheme.colorScheme.surfaceVariant
                         }
@@ -288,8 +370,8 @@ private fun ActivityMonthReport(
                                 .size(22.dp)
                                 .clip(RoundedCornerShape(4.dp))
                                 .background(
-                                    if (progress.isGoalMet == true) Color(0xFF55B52A)
-                                    else Color(0xFFE44854)
+                                    if (progress.isGoalMet == true) MaterialTheme.colorScheme.tertiary
+                                    else MaterialTheme.colorScheme.error
                                 )
                         )
                     }

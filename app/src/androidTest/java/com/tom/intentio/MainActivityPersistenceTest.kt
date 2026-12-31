@@ -31,6 +31,7 @@ class MainActivityPersistenceTest {
         val activityName = "Activity-${UUID.randomUUID()}"
 
         composeRule.onNodeWithTag("nav-settings").performClick()
+        composeRule.onNodeWithTag("nav-settings").assertIsSelected()
         composeRule.onNodeWithText("Add category").performClick()
         composeRule.onNodeWithTag("category-name").performTextInput(categoryName)
         composeRule.onNodeWithTag("category-save").performClick()
@@ -49,6 +50,7 @@ class MainActivityPersistenceTest {
         }
 
         composeRule.onNodeWithTag("nav-daily").performClick()
+        composeRule.onNodeWithTag("nav-daily").assertIsSelected()
         composeRule.onNodeWithTag("outcome-$activityId-yes").performClick()
         composeRule.waitForIdle()
         composeRule.activityRule.scenario.recreate()
@@ -62,6 +64,7 @@ class MainActivityPersistenceTest {
         assertTrue(storedOutcome is DailyOutcome)
 
         composeRule.onNodeWithTag("nav-reports").performClick()
+        composeRule.onNodeWithTag("nav-reports").assertIsSelected()
         composeRule.onNodeWithTag("report-period-title").assertIsDisplayed()
     }
 }

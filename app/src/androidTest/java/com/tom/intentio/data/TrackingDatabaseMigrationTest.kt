@@ -72,16 +72,30 @@ class TrackingDatabaseMigrationTest {
             database.execSQL(
                 "INSERT INTO daily_outcomes(id, activityId, date, value) VALUES ('newer-yes', 'with-outcomes', '2026-01-05', 1)"
             )
+            database.execSQL(
+                "INSERT INTO weekly_goals(activityId, mode, targetDays) VALUES ('with-outcomes', 'MINIMUM', 2)"
+            )
             database.version = 1
         }
 
         val roomDatabase = Room.databaseBuilder(context, IntentioDatabase::class.java, databaseName)
-            .addMigrations(IntentioDatabase.MIGRATION_1_2)
+            .addMigrations(IntentioDatabase.MIGRATION_1_2, IntentioDatabase.MIGRATION_2_3)
             .allowMainThreadQueries()
             .build()
         val migrationDateAfter = LocalDate.now()
         try {
             val database = roomDatabase.openHelper.writableDatabase
+            val categories = database.query("SELECT id, name, iconKey FROM categories")
+            try {
+                assertTrue(categories.moveToNext())
+                assertEquals("category", categories.getString(0))
+                assertEquals("Sport", categories.getString(1))
+                assertEquals("folder", categories.getString(2))
+                assertTrue(!categories.moveToNext())
+            } finally {
+                categories.close()
+            }
+
             val activities = database.query("SELECT id, createdDate FROM activities ORDER BY id")
             try {
             assertTrue(activities.moveToNext())
@@ -109,6 +123,17 @@ class TrackingDatabaseMigrationTest {
             assertTrue(!outcomes.moveToNext())
             } finally {
                 outcomes.close()
+            }
+
+            val goals = database.query("SELECT activityId, mode, targetDays FROM weekly_goals")
+            try {
+                assertTrue(goals.moveToNext())
+                assertEquals("with-outcomes", goals.getString(0))
+                assertEquals("MINIMUM", goals.getString(1))
+                assertEquals(2, goals.getInt(2))
+                assertTrue(!goals.moveToNext())
+            } finally {
+                goals.close()
             }
         } finally {
             roomDatabase.close()

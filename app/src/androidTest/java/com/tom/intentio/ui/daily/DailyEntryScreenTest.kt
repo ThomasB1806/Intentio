@@ -5,8 +5,10 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -50,6 +52,10 @@ class DailyEntryScreenTest {
 
     @After
     fun tearDown() {
+        composeRule.activityRule.scenario.onActivity { activity ->
+            activity.setContentView(android.view.View(activity))
+        }
+        composeRule.waitForIdle()
         database.close()
     }
 
@@ -66,10 +72,14 @@ class DailyEntryScreenTest {
             MaterialTheme { DailyEntryScreen(repository, initialDate = date) }
         }
 
+        composeRule.onNodeWithContentDescription("Sport category icon").assertIsDisplayed()
         composeRule.onNodeWithTag("outcome-$activityId-yes").assertIsSelected()
         composeRule.onNodeWithTag("outcome-$activityId-unset").performClick()
         composeRule.waitForIdle()
-        composeRule.onNodeWithTag("outcome-$activityId-unset").assertIsSelected()
+        composeRule.onNodeWithTag(
+            "outcome-$activityId-unset",
+            useUnmergedTree = true
+        ).assertIsSelected()
         runBlocking { assertTrue(repository.observeOutcomesForDate(date).first().isEmpty()) }
 
         composeRule.onNodeWithTag("outcome-$activityId-yes").performClick()
@@ -78,10 +88,10 @@ class DailyEntryScreenTest {
         runBlocking { assertTrue(repository.observeOutcomesForDate(date).first().isNotEmpty()) }
 
         composeRule.onNodeWithTag("previous-day").performClick()
-        composeRule.onNodeWithTag("selected-date")
+        composeRule.onNodeWithTag("selected-date", useUnmergedTree = true)
             .assertTextEquals(date.minusDays(1).format(displayDateFormatter()))
         composeRule.onNodeWithTag("next-day").performClick()
-        composeRule.onNodeWithTag("selected-date")
+        composeRule.onNodeWithTag("selected-date", useUnmergedTree = true)
             .assertTextEquals(date.format(displayDateFormatter()))
     }
 
@@ -89,14 +99,19 @@ class DailyEntryScreenTest {
     fun notRecordedIsDefaultAndNoControlIsAbsent() {
         val date = LocalDate.parse("2026-12-21")
         lateinit var activityId: String
+        lateinit var categoryId: String
         runBlocking {
-            val categoryId = repository.createCategory("Sport")
+            categoryId = repository.createCategory("Sport")
             activityId = repository.createActivity("Fitness", categoryId)
         }
         composeRule.setContent {
             MaterialTheme { DailyEntryScreen(repository, initialDate = date) }
         }
 
+        composeRule.onNodeWithTag("category-section-$categoryId").assertIsDisplayed()
+        composeRule.onNodeWithTag("toggle-category-$categoryId").performClick()
+        composeRule.onAllNodesWithTag("outcome-$activityId-unset").assertCountEquals(0)
+        composeRule.onNodeWithTag("toggle-category-$categoryId").performClick()
         composeRule.onNodeWithTag("outcome-$activityId-unset").assertIsSelected()
         composeRule.onAllNodesWithTag("outcome-$activityId-no").assertCountEquals(0)
     }
@@ -113,11 +128,11 @@ class DailyEntryScreenTest {
         composeRule.onNodeWithTag("selected-date-input").performTextInput("2026-12-22")
         composeRule.onNodeWithTag("date-picker-confirm").performClick()
 
-        composeRule.onNodeWithTag("selected-date")
+        composeRule.onNodeWithTag("selected-date", useUnmergedTree = true)
             .assertTextEquals(date.plusDays(1).format(displayDateFormatter()))
     }
 
     private fun displayDateFormatter(): DateTimeFormatter =
-        DateTimeFormatter.ofLocalizedDate(FormatStyle.FULL).withLocale(Locale.getDefault())
+        DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(Locale.getDefault())
 
 }

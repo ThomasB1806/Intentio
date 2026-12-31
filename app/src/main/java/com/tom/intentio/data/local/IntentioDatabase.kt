@@ -14,7 +14,7 @@ import java.time.LocalDate
         WeeklyGoalRecord::class,
         DailyOutcomeRecord::class
     ],
-    version = 2,
+    version = 3,
     exportSchema = true
 )
 @TypeConverters(TrackingConverters::class)
@@ -41,6 +41,14 @@ abstract class IntentioDatabase : RoomDatabase() {
                     )
                     """.trimIndent(),
                     arrayOf(LocalDate.now().toString())
+                )
+            }
+        }
+
+        val MIGRATION_2_3 = object : Migration(2, 3) {
+            override fun migrate(database: SupportSQLiteDatabase) {
+                database.execSQL(
+                    "ALTER TABLE categories ADD COLUMN iconKey TEXT NOT NULL DEFAULT 'folder'"
                 )
             }
         }

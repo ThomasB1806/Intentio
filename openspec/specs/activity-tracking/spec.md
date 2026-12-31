@@ -124,6 +124,20 @@ The system SHALL provide a month-only report that shows each activity's complete
 - **WHEN** the user views the report
 - **THEN** the report provides month navigation without a separate week or year view
 
+### Requirement: Monthly report content has consistent edge spacing
+The system SHALL present monthly report details with visible, consistent horizontal spacing from the category card edges, keeping activity labels, goal summaries, date ranges, and weekly results aligned within the report content area.
+
+#### Scenario: View a monthly report on a phone or tablet
+- **WHEN** the user views an expanded category in the monthly report
+- **THEN** activity details and the status legend have clear horizontal insets, and weekly summaries and result cells align to the inset content edge
+
+### Requirement: Monthly calendar remains legible at compact widths
+The system SHALL keep each monthly calendar's complete date range, seven daily status cells, and weekly result distinct and visible at compact device widths.
+
+#### Scenario: View a monthly report on a narrow screen
+- **WHEN** the available report width is compact
+- **THEN** the date range, daily status cells, and weekly result do not overlap or become clipped
+
 ### Requirement: Goal edits apply to historical weeks
 The system SHALL evaluate past weekly reports using the activity's currently configured goal.
 
@@ -148,3 +162,94 @@ The system SHALL store categories, activities, goals, and daily outcomes on the 
 #### Scenario: Keep tracking data out of automatic cloud backup
 - **WHEN** Android backup or device transfer is configured for the app
 - **THEN** categories, activities, goals, and daily outcomes are excluded from automatic backup and transfer
+
+### Requirement: Users can export all tracking data as JSON
+The system SHALL create a versioned JSON snapshot containing every locally persisted category, activity, weekly goal, and daily outcome while preserving identifiers and relationships.
+
+#### Scenario: Export a populated tracking database
+- **WHEN** the user requests a data export
+- **THEN** the JSON document contains a format version and arrays for categories, activities, weekly goals, and daily outcomes, including every persisted record and its identifiers and foreign-key references
+
+#### Scenario: Preserve record fields in the export
+- **WHEN** the JSON document is created
+- **THEN** categories include their IDs, names, and icon keys; activities include their IDs, category IDs, names, and creation dates; goals include activity IDs, modes, and target day counts; and outcomes include their IDs, activity IDs, dates, and stored values
+
+#### Scenario: Export an empty database
+- **WHEN** the user requests an export with no tracking records
+- **THEN** the JSON document remains valid and contains empty arrays for all record types
+
+### Requirement: Users can share an export using Android's Sharesheet
+The system SHALL let the user initiate a file share from Settings and SHALL provide the JSON export to Android's standard Sharesheet as a read-only file with temporary access for the selected recipient.
+
+#### Scenario: Start a data share
+- **WHEN** the user taps the Share action in Settings
+- **THEN** Android's standard Sharesheet opens with the JSON export attached and a JSON-compatible MIME type
+
+#### Scenario: Recipient reads the shared export
+- **WHEN** the user selects a compatible share target
+- **THEN** the recipient can read the exported file through a temporary content URI grant without receiving write access to the source file
+
+#### Scenario: User dismisses the Sharesheet
+- **WHEN** the user dismisses the Sharesheet without choosing a recipient
+- **THEN** the app's tracking data remains unchanged
+
+#### Scenario: Export or share preparation fails
+- **WHEN** the app cannot create or provide the JSON file
+- **THEN** the app reports that sharing could not be started and leaves all tracking data unchanged
+
+### Requirement: Export remains explicitly user initiated and local
+The system SHALL generate an export only in response to a user's Share action and SHALL NOT add automatic or server-based transmission of tracking data.
+
+#### Scenario: No export without user action
+- **WHEN** the user has not requested a share
+- **THEN** the app does not create or transmit a tracking-data export
+
+#### Scenario: Share without network access
+- **WHEN** the user requests an export while the device has no network connection
+- **THEN** the app can prepare and share the local JSON file without requiring network access
+
+### Requirement: Categories have selectable icons
+The system SHALL let users assign one icon from the built-in icon set to each category and retain that selection when the category is edited.
+
+#### Scenario: Choose an icon for a category
+- **WHEN** the user creates or edits a category and selects an icon
+- **THEN** the category is saved with that icon
+
+#### Scenario: Preserve categories during upgrade
+- **WHEN** the app upgrades categories that have no saved icon
+- **THEN** each existing category receives a valid default icon and its name and related tracking data remain unchanged
+
+### Requirement: Category icons appear with category names
+The system SHALL display each category's selected icon alongside its name wherever categories are presented in the main workflows.
+
+#### Scenario: View categories across the app
+- **WHEN** the user views categories in Settings, Daily entry, or Progress
+- **THEN** each category name is accompanied by its selected icon
+
+### Requirement: Main destinations follow the supplied navigation concept
+The system SHALL provide persistent Daily entry, Progress, and Settings destinations with a clear visual indication of the currently selected destination.
+
+#### Scenario: Navigate between main destinations
+- **WHEN** the user selects a main destination
+- **THEN** its screen is shown, its navigation item is visibly selected, and the other destinations remain available
+
+### Requirement: Daily entry follows the supplied screen organization
+The system SHALL present daily activities grouped by category, with date navigation and the existing Yes and Not recorded outcomes available for each activity.
+
+#### Scenario: View and record daily activities
+- **WHEN** the user opens Daily entry for a date
+- **THEN** activities are grouped under their categories and each activity can be marked Yes or Not recorded for that date
+
+### Requirement: Progress follows the supplied monthly screen organization
+The system SHALL present monthly progress grouped by category while retaining month navigation and the existing complete-week outcome and goal summaries.
+
+#### Scenario: View monthly progress
+- **WHEN** the user opens Progress for a month
+- **THEN** eligible activity weeks and their daily and weekly results are organized under their categories
+
+### Requirement: Main screens use a consistent purple-and-white visual language
+The system SHALL use a coordinated purple and lavender accent palette, clear text contrast, and consistent visual hierarchy across Daily entry, Progress, and Settings.
+
+#### Scenario: Move between main screens
+- **WHEN** the user navigates among Daily entry, Progress, and Settings
+- **THEN** the palette, typography hierarchy, and selected-control treatment remain visually consistent

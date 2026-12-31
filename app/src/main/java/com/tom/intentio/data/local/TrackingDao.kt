@@ -13,6 +13,9 @@ interface CategoryDao {
     @Query("SELECT * FROM categories ORDER BY name COLLATE NOCASE")
     fun observeAll(): Flow<List<CategoryRecord>>
 
+    @Query("SELECT * FROM categories ORDER BY id")
+    suspend fun getAllForExport(): List<CategoryRecord>
+
     @Insert
     suspend fun insert(category: CategoryRecord)
 
@@ -28,6 +31,9 @@ interface ActivityDao {
     @Query("SELECT * FROM activities ORDER BY name COLLATE NOCASE")
     fun observeAll(): Flow<List<ActivityRecord>>
 
+    @Query("SELECT * FROM activities ORDER BY id")
+    suspend fun getAllForExport(): List<ActivityRecord>
+
     @Query("SELECT COUNT(*) FROM activities WHERE categoryId = :categoryId")
     suspend fun countByCategory(categoryId: String): Int
 
@@ -42,6 +48,9 @@ interface ActivityDao {
 interface WeeklyGoalDao {
     @Query("SELECT * FROM weekly_goals")
     fun observeAll(): Flow<List<WeeklyGoalRecord>>
+
+    @Query("SELECT * FROM weekly_goals ORDER BY activityId")
+    suspend fun getAllForExport(): List<WeeklyGoalRecord>
 
     @Query("SELECT * FROM weekly_goals WHERE activityId = :activityId")
     suspend fun getByActivity(activityId: String): WeeklyGoalRecord?
@@ -60,6 +69,9 @@ interface DailyOutcomeDao {
 
     @Query("SELECT * FROM daily_outcomes WHERE date BETWEEN :startDate AND :endDate AND value = 1 ORDER BY date, activityId")
     fun observeBetween(startDate: LocalDate, endDate: LocalDate): Flow<List<DailyOutcomeRecord>>
+
+    @Query("SELECT * FROM daily_outcomes ORDER BY date, id")
+    suspend fun getAllForExport(): List<DailyOutcomeRecord>
 
     @Query("SELECT * FROM daily_outcomes WHERE activityId = :activityId AND date = :date")
     suspend fun getByActivityAndDate(activityId: String, date: LocalDate): DailyOutcomeRecord?

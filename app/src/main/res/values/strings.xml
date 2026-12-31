@@ -1,3 +1,5 @@
 <resources>
     <string name="app_name">Intentio</string>
+    <string name="share_tracking_data">Share tracking data</string>
+    <string name="share_tracking_data_error">Could not start sharing. Please try again.</string>
 </resources>

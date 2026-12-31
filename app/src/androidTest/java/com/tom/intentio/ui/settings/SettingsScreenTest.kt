@@ -1,5 +1,9 @@
 package com.tom.intentio.ui.settings
 
+import android.Manifest
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.net.Uri
 import androidx.activity.ComponentActivity
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.test.assertIsDisplayed
@@ -9,6 +13,7 @@ import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.performTextInput
@@ -17,9 +22,14 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.tom.intentio.data.RoomTrackingRepository
 import com.tom.intentio.data.TrackingRepository
+import com.tom.intentio.data.export.AndroidTrackingDataSharer
+import com.tom.intentio.data.export.TrackingDataSharer
 import com.tom.intentio.data.local.IntentioDatabase
+import com.tom.intentio.domain.GoalMode
+import com.tom.intentio.domain.WeeklyGoal
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
+import org.json.JSONObject
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -126,6 +136,79 @@ class SettingsScreenTest {
             "running",
             runBlocking { repository.observeCategories().first().single().iconKey }
         )
+    }
+
+    @Test
+    fun shareActionInvokesTrackingDataSharer() {
+        var shareInvoked = false
+        composeRule.setContent {
+            MaterialTheme {
+                SettingsScreen(
+                    repository,
+                    trackingDataSharer = TrackingDataSharer { shareInvoked = true }
+                )
+            }
+        }
+
+        composeRule.onNodeWithTag("share-export").assertIsDisplayed().performClick()
+        composeRule.waitUntil(timeoutMillis = 5_000) { shareInvoked }
+    }
+
+    @Test
+    fun shareFailureShowsRecoverableError() {
+        composeRule.setContent {
+            MaterialTheme {
+                SettingsScreen(
+                    repository,
+                    trackingDataSharer = TrackingDataSharer {
+                        throw IllegalStateException("Share failed")
+                    }
+                )
+            }
+        }
+
+        composeRule.onNodeWithTag("share-export").performClick()
+        composeRule.waitUntil(timeoutMillis = 5_000) {
+            composeRule.onAllNodesWithTag("share-export-error")
+                .fetchSemanticsNodes().isNotEmpty()
+        }
+
+        composeRule.onNodeWithTag("share-export-error").assertIsDisplayed()
+        composeRule.onNodeWithTag("share-export").assertIsDisplayed()
+    }
+
+    @Test
+    fun completeShareFlowCreatesChooserFileWithoutChangingTrackingData() = runBlocking {
+        val categoryId = repository.createCategory("Health", "heart")
+        val activityId = repository.createActivity("Exercise", categoryId)
+        val date = java.time.LocalDate.parse("2026-12-30")
+        repository.setGoal(activityId, WeeklyGoal(activityId, GoalMode.MINIMUM, 2))
+        repository.recordOutcome(activityId, date)
+        val beforeShare = repository.exportSnapshot()
+        var launchedIntent: Intent? = null
+        val context = composeRule.activity
+        val sharer = AndroidTrackingDataSharer(context, repository) { launchedIntent = it }
+
+        sharer.share()
+
+        assertEquals(beforeShare, repository.exportSnapshot())
+        assertEquals(
+            PackageManager.PERMISSION_DENIED,
+            context.packageManager.checkPermission(Manifest.permission.INTERNET, context.packageName)
+        )
+        val chooser = launchedIntent ?: throw AssertionError("Expected chooser launch")
+        assertEquals(Intent.ACTION_CHOOSER, chooser.action)
+        val sendIntent = chooser.getParcelableExtra(Intent.EXTRA_INTENT, Intent::class.java)!!
+        val exportUri = sendIntent.getParcelableExtra(Intent.EXTRA_STREAM, Uri::class.java)!!
+        val exportJson = context.contentResolver.openInputStream(exportUri)
+            ?.bufferedReader(Charsets.UTF_8)
+            ?.use { it.readText() }
+            ?: throw AssertionError("Expected readable export content")
+        val document = JSONObject(exportJson)
+        assertEquals(categoryId, document.getJSONArray("categories").getJSONObject(0).getString("id"))
+        assertEquals(activityId, document.getJSONArray("activities").getJSONObject(0).getString("id"))
+        assertEquals(activityId, document.getJSONArray("weeklyGoals").getJSONObject(0).getString("activityId"))
+        assertEquals(date.toString(), document.getJSONArray("dailyOutcomes").getJSONObject(0).getString("date"))
     }
 
     @Test

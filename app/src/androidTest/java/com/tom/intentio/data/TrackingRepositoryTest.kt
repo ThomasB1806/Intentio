@@ -121,6 +121,56 @@ class TrackingRepositoryTest {
     }
 
     @Test
+    fun exportSnapshotIncludesEveryRecordInStableOrder() = runBlocking {
+        val laterCategoryId = repository.createCategory("Later", "heart")
+        val earlierCategoryId = repository.createCategory("Earlier", "folder")
+        val firstActivityId = repository.createActivity("First", earlierCategoryId)
+        val secondActivityId = repository.createActivity("Second", laterCategoryId)
+        val positiveDate = LocalDate.parse("2026-12-29")
+        val legacyDate = LocalDate.parse("2026-12-30")
+        repository.setGoal(firstActivityId, WeeklyGoal(firstActivityId, GoalMode.MINIMUM, 2))
+        repository.setGoal(secondActivityId, WeeklyGoal(secondActivityId, GoalMode.MAXIMUM, 4))
+        repository.recordOutcome(firstActivityId, positiveDate)
+        database.dailyOutcomeDao().insert(
+            DailyOutcomeRecord("legacy-outcome", secondActivityId, legacyDate, false)
+        )
+
+        val snapshot = repository.exportSnapshot()
+
+        assertEquals(
+            listOf(earlierCategoryId, laterCategoryId).sorted(),
+            snapshot.categories.map { it.id }
+        )
+        assertEquals(
+            listOf(firstActivityId, secondActivityId).sorted(),
+            snapshot.activities.map { it.id }
+        )
+        assertEquals(
+            listOf(firstActivityId, secondActivityId).sorted(),
+            snapshot.goals.map { it.activityId }
+        )
+        assertEquals(listOf(positiveDate, legacyDate), snapshot.outcomes.map { it.date })
+        assertEquals(listOf(true, false), snapshot.outcomes.map { it.value })
+        assertEquals("heart", snapshot.categories.first { it.id == laterCategoryId }.iconKey)
+        assertEquals(laterCategoryId, snapshot.activities.first { it.id == secondActivityId }.categoryId)
+        val secondGoal = snapshot.goals.first { it.activityId == secondActivityId }
+        assertEquals(GoalMode.MAXIMUM, secondGoal.mode)
+        assertEquals(4, secondGoal.targetDays)
+        assertEquals("legacy-outcome", snapshot.outcomes.last().id)
+        assertEquals(secondActivityId, snapshot.outcomes.last().activityId)
+    }
+
+    @Test
+    fun exportSnapshotReturnsEmptyCollectionsForEmptyDatabase() = runBlocking {
+        val snapshot = repository.exportSnapshot()
+
+        assertTrue(snapshot.categories.isEmpty())
+        assertTrue(snapshot.activities.isEmpty())
+        assertTrue(snapshot.goals.isEmpty())
+        assertTrue(snapshot.outcomes.isEmpty())
+    }
+
+    @Test
     fun activityMustReferenceAnExistingCategory() = runBlocking {
         var rejected = false
         try {

@@ -24,6 +24,7 @@ import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.FitnessCenter
 import androidx.compose.material.icons.outlined.Folder
+import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.FilledTonalButton
@@ -50,28 +51,40 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.DialogProperties
+import com.tom.intentio.R
 import com.tom.intentio.data.TrackingRepository
+import com.tom.intentio.data.export.AndroidTrackingDataSharer
+import com.tom.intentio.data.export.TrackingDataSharer
 import com.tom.intentio.domain.Category
 import com.tom.intentio.domain.GoalMode
 import com.tom.intentio.domain.TrackedActivity
 import com.tom.intentio.domain.WeeklyGoal
 import com.tom.intentio.ui.icons.CategoryIcon
 import com.tom.intentio.ui.icons.CategoryIconCatalog
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
 @Composable
 fun SettingsScreen(
     repository: TrackingRepository,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    trackingDataSharer: TrackingDataSharer? = null
 ) {
     val categories by repository.observeCategories().collectAsState(initial = emptyList())
     val activities by repository.observeActivities().collectAsState(initial = emptyList())
     val goals by repository.observeGoals().collectAsState(initial = emptyList())
     val goalsByActivity = goals.associateBy { it.activityId }
     val coroutineScope = rememberCoroutineScope()
+    val context = LocalContext.current
+    val dataSharer = trackingDataSharer ?: remember(context, repository) {
+        AndroidTrackingDataSharer(context, repository)
+    }
+    var isSharing by remember { mutableStateOf(false) }
+    var shareError by remember { mutableStateOf<String?>(null) }
     var categoryEditorOpen by remember { mutableStateOf(false) }
     var categoryBeingEdited by remember { mutableStateOf<Category?>(null) }
     var activityEditorOpen by remember { mutableStateOf(false) }
@@ -91,7 +104,41 @@ fun SettingsScreen(
                 modifier = Modifier.size(32.dp),
                 tint = MaterialTheme.colorScheme.primary
             )
-            Text("Settings", style = MaterialTheme.typography.headlineMedium)
+            Text(
+                "Settings",
+                modifier = Modifier.weight(1f),
+                style = MaterialTheme.typography.headlineMedium
+            )
+            FilledTonalButton(
+                enabled = !isSharing,
+                modifier = Modifier.testTag("share-export"),
+                onClick = {
+                    shareError = null
+                    coroutineScope.launch {
+                        isSharing = true
+                        try {
+                            dataSharer.share()
+                        } catch (cancellation: CancellationException) {
+                            throw cancellation
+                        } catch (_: Exception) {
+                            shareError = context.getString(R.string.share_tracking_data_error)
+                        } finally {
+                            isSharing = false
+                        }
+                    }
+                }
+            ) {
+                Icon(Icons.Outlined.Share, contentDescription = null)
+                Spacer(Modifier.width(6.dp))
+                Text(if (isSharing) "Preparing" else "Share")
+            }
+        }
+        shareError?.let { message ->
+            Text(
+                message,
+                color = MaterialTheme.colorScheme.error,
+                modifier = Modifier.fillMaxWidth().testTag("share-export-error")
+            )
         }
 
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {

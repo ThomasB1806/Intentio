@@ -16,12 +16,27 @@ import java.util.UUID
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 
+data class TrackingExportSnapshot(
+    val categories: List<Category>,
+    val activities: List<TrackedActivity>,
+    val goals: List<WeeklyGoal>,
+    val outcomes: List<ExportedDailyOutcome>
+)
+
+data class ExportedDailyOutcome(
+    val id: String,
+    val activityId: String,
+    val date: LocalDate,
+    val value: Boolean
+)
+
 interface TrackingRepository {
     fun observeCategories(): Flow<List<Category>>
     fun observeActivities(): Flow<List<TrackedActivity>>
     fun observeGoals(): Flow<List<WeeklyGoal>>
     fun observeOutcomesForDate(date: LocalDate): Flow<List<DailyOutcome>>
     fun observeOutcomesBetween(startDate: LocalDate, endDate: LocalDate): Flow<List<DailyOutcome>>
+    suspend fun exportSnapshot(): TrackingExportSnapshot
     suspend fun createCategory(
         name: String,
         iconKey: String = DEFAULT_CATEGORY_ICON_KEY
@@ -73,6 +88,23 @@ class RoomTrackingRepository(
     ): Flow<List<DailyOutcome>> =
         dailyOutcomeDao.observeBetween(startDate, endDate).map { records ->
             records.map { DailyOutcome(it.id, it.activityId, it.date) }
+        }
+
+        override suspend fun exportSnapshot(): TrackingExportSnapshot = database.withTransaction {
+            TrackingExportSnapshot(
+                categories = categoryDao.getAllForExport().map {
+                    Category(it.id, it.name, it.iconKey)
+                },
+                activities = activityDao.getAllForExport().map {
+                    TrackedActivity(it.id, it.categoryId, it.name, it.createdDate)
+                },
+                goals = weeklyGoalDao.getAllForExport().map {
+                    WeeklyGoal(it.activityId, it.mode, it.targetDays)
+                },
+                outcomes = dailyOutcomeDao.getAllForExport().map {
+                    ExportedDailyOutcome(it.id, it.activityId, it.date, it.value)
+                }
+            )
         }
 
     override suspend fun createCategory(name: String, iconKey: String): String {

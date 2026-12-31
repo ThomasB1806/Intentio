@@ -52,6 +52,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.DialogProperties
 import com.tom.intentio.data.TrackingRepository
 import com.tom.intentio.domain.Category
 import com.tom.intentio.domain.GoalMode
@@ -371,7 +372,9 @@ private fun ActivityEditorDialog(
     var validationError by remember { mutableStateOf<ActivitySettingsError?>(null) }
 
     AlertDialog(
+        modifier = Modifier.fillMaxWidth(0.85f),
         onDismissRequest = onDismiss,
+        properties = DialogProperties(usePlatformDefaultWidth = false),
         title = { Text(if (activity == null) "New activity" else "Edit activity") },
         text = {
             Column(
@@ -403,8 +406,10 @@ private fun ActivityEditorDialog(
                         FilterChip(
                             selected = goalMode == mode,
                             onClick = { goalMode = mode },
-                            label = { Text(mode?.label() ?: "No goal") },
-                            modifier = Modifier.testTag("goal-mode-${mode?.name?.lowercase() ?: "none"}")
+                            label = { Text(mode?.label() ?: "No goal", maxLines = 1) },
+                            modifier = Modifier.testTag(
+                                "goal-mode-${mode?.name?.lowercase() ?: "none"}"
+                            )
                         )
                         Spacer(Modifier.width(8.dp))
                     }
